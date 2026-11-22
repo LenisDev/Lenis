@@ -85,6 +85,7 @@ function go(screen, { reset = false } = {}) {
 function back() { show(trail.pop() ?? "home"); }
 
 function show(screen) {
+  closePlaceOptions();
   app.dataset.screen = screen;
   $$(".tabbar button").forEach((b) => b.toggleAttribute("aria-current", b.dataset.go === screen));
   $$(".tabbar button[aria-current]").forEach((b) => b.setAttribute("aria-current", "page"));
@@ -103,7 +104,9 @@ document.addEventListener("click", (e) => {
   if (target.hasAttribute("data-back")) return back();
   const screen = target.dataset.go;
   go(screen, { reset: !!target.closest(".tabbar") });
-  if (screen === "search") setTimeout(() => $(state.start ? "#end-input" : "#start-input").focus(), 50);
+  if (screen === "search" && matchMedia("(pointer: fine)").matches) {
+    $(state.start ? "#end-input" : "#start-input").focus({ preventScroll: true });
+  }
 });
 
 // ---------- 시작 화면: 이동 유형 고르기 ----------
@@ -165,10 +168,21 @@ async function loadMapStyle() {
   return style;
 }
 async function addBaseMap(target) {
+  let vector;
   try {
     mapStyle ??= loadMapStyle();
-    L.maplibreGL({ style: await mapStyle, attribution: "© OpenStreetMap · OpenFreeMap" }).addTo(target);
+    vector = L.maplibreGL({ style: await mapStyle, attribution: "© OpenStreetMap · OpenFreeMap" });
+    vector.addTo(target);
   } catch (err) {
+    // WebGL 초기화에 실패해도 Leaflet이 먼저 등록한 지도 이벤트를 정리한다.
+    if (vector && target.hasLayer(vector)) {
+      target.off(vector.getEvents(), vector);
+      vector.onRemove = () => {
+        vector.getMaplibreMap()?.remove();
+        vector.getContainer()?.remove();
+      };
+      target.removeLayer(vector);
+    }
     console.error(err);   // 벡터 지도를 못 읽으면 기본 OSM 지도로 보여 준다
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OpenStreetMap", maxZoom: 19 }).addTo(target);
   }
@@ -178,7 +192,11 @@ addBaseMap(map);
 const routeLayer = L.layerGroup().addTo(map);
 const pinLayer = L.layerGroup().addTo(map);
 const entranceLayer = L.layerGroup().addTo(map);
-window.addEventListener("resize", () => { map.invalidateSize(); reportMap?.invalidateSize(); });
+window.addEventListener("resize", () => {
+  map.invalidateSize();
+  if (app.dataset.screen === "report") reportMap?.invalidateSize();
+  if (app.dataset.screen === "route" && !sheet.classList.contains("is-expanded")) fitRoutes();
+});
 
 // 출발: 파란 테두리 동그라미 / 도착: 끝이 뾰족한 핀 / 그 밖: 작은 점
 const END_PIN = `<svg viewBox="0 0 32 40" aria-hidden="true"><path d="M16 39C16 39 30 25.5 30 15A14 14 0 0 0 2 15C2 25.5 16 39 16 39Z" fill="currentColor" stroke="#fff" stroke-width="2.5"/><circle cx="16" cy="15" r="5.5" fill="#fff"/></svg>`;
@@ -257,7 +275,7 @@ function showSuggestions(field, text, suggestions) {
     ? `"${text}"을(를) 못 찾았어요. 혹시 이곳인가요?`
     : `"${text}"을(를) 못 찾았어요. 다른 이름으로 찾거나 지도에서 골라 주세요.`;
   $("#place-suggest").innerHTML = suggestions.map((p) =>
-    `<button type="button" class="suggest-btn" data-field="${field}" data-name="${esc(p.name)}">${esc(p.name)}</button>`).join("");
+    `<button type="button" class="suggest-btn" data-field="${field}" data-name="${esc(p.name)}" data-lat="${p.lat}" data-lon="${p.lon}">${esc(p.name)}</button>`).join("");
   $("#place-suggest").hidden = !suggestions.length;
 }
 
@@ -270,15 +288,76 @@ function clearSuggestions() {
 $("#place-suggest").addEventListener("click", (e) => {
   const btn = e.target.closest(".suggest-btn");
   if (!btn) return;
-  $(`#${btn.dataset.field}-input`).value = btn.dataset.name;
+  setPlaceInput($(`#${btn.dataset.field}-input`), btn.dataset.name, [Number(btn.dataset.lat), Number(btn.dataset.lon)]);
   clearSuggestions();
   $("#route-form").requestSubmit();
 });
-["#start-input", "#end-input"].forEach((sel) => $(sel).addEventListener("input", clearSuggestions));
+const startInput = $("#start-input");
+const endInput = $("#end-input");
+const selectedPlaces = new WeakMap();
+
+function setPlaceInput(input, name, coords) {
+  input.value = name;
+  if (coords) selectedPlaces.set(input, { name, coords });
+  else selectedPlaces.delete(input);
+}
+
+function readPlaceInput(input) {
+  const selected = selectedPlaces.get(input);
+  return selected?.name === input.value ? selected : lookupPlace(input.value);
+}
+
+function closePlaceOptions() {
+  $$(".place-options").forEach((options) => { options.hidden = true; });
+}
+
+function showPlaceOptions(input) {
+  closePlaceOptions();
+  if (selectedPlaces.get(input)?.name === input.value || parse(input.value.trim())) return;
+  const options = input.closest(".place-field").querySelector(".place-options");
+  const places = PlaceSearch.complete(input.value, state.places);
+  options.replaceChildren(...places.map((place) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = place.name;
+    button.addEventListener("click", () => {
+      setPlaceInput(input, place.name, [place.lat, place.lon]);
+      closePlaceOptions();
+      if (input === startInput && !endInput.value.trim()) endInput.focus();
+      else input.focus({ preventScroll: true });
+    });
+    return button;
+  }));
+  options.hidden = !places.length;
+}
+
+for (const input of [startInput, endInput]) {
+  const refresh = () => showPlaceOptions(input);
+  input.addEventListener("focus", refresh);
+  input.addEventListener("compositionend", refresh);
+  input.addEventListener("input", (e) => {
+    selectedPlaces.delete(input);
+    clearSuggestions();
+    if (!e.isComposing) refresh();
+    else closePlaceOptions();
+  });
+}
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".place-field")) closePlaceOptions();
+});
+$("#route-form").addEventListener("keydown", (e) => {
+  if (e.isComposing || e.keyCode === 229) return;
+  if (e.key === "Escape") closePlaceOptions();
+  if (e.key === "Enter" && e.target === startInput && !endInput.value.trim()) {
+    e.preventDefault();
+    endInput.focus();
+  }
+});
 
 async function loadPlaces() {
   state.places = await api("places.json");
-  $("#place-list").innerHTML = state.places.map((p) => `<option value="${esc(p.name)}"></option>`).join("");
+  const input = document.activeElement;
+  if (input === startInput || input === endInput) showPlaceOptions(input);
 }
 
 // ---------- API ----------
@@ -321,8 +400,8 @@ document.addEventListener("click", (e) => {
 
 function setTrip(start, startName, end, endName) {
   Object.assign(state, { start, startName, end, endName });
-  $("#start-input").value = startName;
-  $("#end-input").value = endName;
+  setPlaceInput(startInput, startName, start);
+  setPlaceInput(endInput, endName, end);
   store.set("lenis-trip", JSON.stringify({ start, startName, end, endName }));
 }
 
@@ -331,9 +410,12 @@ function swapPlaces() {
   setTrip(state.end, state.endName, state.start, state.startName);
 }
 $("#swap-btn").addEventListener("click", () => {
-  const [a, b] = [$("#start-input").value, $("#end-input").value];
-  $("#start-input").value = b;
-  $("#end-input").value = a;
+  const [a, b] = [startInput.value, endInput.value];
+  const from = selectedPlaces.get(startInput);
+  const to = selectedPlaces.get(endInput);
+  setPlaceInput(startInput, b, to?.name === b ? to.coords : null);
+  setPlaceInput(endInput, a, from?.name === a ? from.coords : null);
+  closePlaceOptions();
   clearSuggestions();
 });
 
@@ -349,10 +431,12 @@ $("#return-card").addEventListener("click", () => {
 
 $("#route-form").addEventListener("submit", (e) => {
   e.preventDefault();
-  const [startText, endText] = [$("#start-input").value, $("#end-input").value];
-  const [start, end] = [lookupPlace(startText), lookupPlace(endText)];
-  if (!start.coords) return showSuggestions("start", startText, start.suggestions);
-  if (!end.coords) return showSuggestions("end", endText, end.suggestions);
+  closePlaceOptions();
+  const start = readPlaceInput(startInput);
+  if (!start.coords) return showSuggestions("start", startInput.value, start.suggestions);
+  const end = readPlaceInput(endInput);
+  if (!end.coords) return showSuggestions("end", endInput.value, end.suggestions);
+  document.activeElement.blur();
   setTrip(start.coords, start.name, end.coords, end.name);
   searchRoutes();
 });
@@ -385,16 +469,30 @@ function setExpanded(on) {
   $("#sheet-handle").setAttribute("aria-label", on ? "작게 보기" : "자세히 보기");
   if (!on) $("#sheet-body").scrollTop = 0;
 }
-$("#sheet-handle").addEventListener("click", () => setExpanded(!sheet.classList.contains("is-expanded")));
-
 // 손잡이를 위아래로 밀어 시트 크기를 바꾼다
-let dragStart = null;
-$("#sheet-handle").addEventListener("pointerdown", (e) => { dragStart = e.clientY; });
-window.addEventListener("pointerup", (e) => {
-  if (dragStart === null) return;
-  const moved = e.clientY - dragStart;
-  dragStart = null;
-  if (Math.abs(moved) > 30) setExpanded(moved < 0);
+const sheetHandle = $("#sheet-handle");
+let sheetDrag = null;
+let sheetSwiped = false;
+sheetHandle.addEventListener("click", (e) => {
+  if (!sheetSwiped || e.detail === 0) setExpanded(!sheet.classList.contains("is-expanded"));
+  sheetSwiped = false;
+});
+sheetHandle.addEventListener("pointerdown", (e) => {
+  if (!e.isPrimary || e.button !== 0) return;
+  sheetSwiped = false;
+  sheetDrag = { pointerId: e.pointerId, y: e.clientY };
+  sheetHandle.setPointerCapture(e.pointerId);
+});
+sheetHandle.addEventListener("pointerup", (e) => {
+  if (sheetDrag?.pointerId !== e.pointerId) return;
+  const moved = e.clientY - sheetDrag.y;
+  sheetDrag = null;
+  if (Math.abs(moved) <= 30) return;
+  sheetSwiped = true;
+  setExpanded(moved < 0);
+});
+sheetHandle.addEventListener("lostpointercapture", (e) => {
+  if (sheetDrag?.pointerId === e.pointerId) sheetDrag = null;
 });
 
 async function searchRoutes() {
@@ -608,9 +706,11 @@ function fitPadding() {
   const box = app.getBoundingClientRect();
   const topBar = $(".top-bar").getBoundingClientRect();
   const sheetTop = sheet.getBoundingClientRect().top;
+  const top = topBar.bottom - box.top + 12;
+  const bottom = Math.min(box.bottom - sheetTop + 12, Math.max(0, box.height - top - 64));
   return {
-    paddingTopLeft: [28, Math.max(topBar.bottom - box.top + 20, 90)],
-    paddingBottomRight: [28, Math.max(box.bottom - sheetTop + 20, 260)],
+    paddingTopLeft: [24, top],
+    paddingBottomRight: [24, bottom],
   };
 }
 function fitRoutes() {

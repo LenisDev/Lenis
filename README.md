@@ -74,7 +74,17 @@ python build_dem.py      # → data/raw/dem/fabdem_busan.tif
 
 화면만 가짜 데이터로 시험하려면 `USE_SAMPLE_DATA=1 uvicorn main:app --reload`로 실행합니다. 실제 경로 결과에는 샘플을 쓰지 않습니다.
 
-휴대폰으로 접속하려면 `uvicorn main:app --host 0.0.0.0`로 실행한 뒤, 같은 Wi-Fi에서 `http://<노트북IP>:8000`을 엽니다.
+### 휴대폰에서 열기
+
+노트북과 휴대폰을 같은 Wi-Fi에 연결합니다. 노트북에서 `server/` 폴더를 열고 아래 명령으로 실행합니다.
+
+```bash
+python -m uvicorn main:app --host 0.0.0.0 --port 8000
+```
+
+Mac의 Wi-Fi 설정에서 IP 주소를 확인한 뒤, 휴대폰 Safari나 Chrome에서 `http://<노트북IP>:8000`을 엽니다. 휴대폰에서 접속하는 동안 노트북 서버를 켜 둡니다.
+
+모바일 데이터 등 다른 네트워크에서 열려면 `cloudflared`를 설치한 상태에서 프로젝트 루트의 `bash deploy.sh`를 실행합니다. 표시되는 임시 HTTPS 주소를 휴대폰에서 열고, Safari의 공유 메뉴 또는 Chrome의 메뉴에서 홈 화면에 추가할 수 있습니다.
 
 ### 2) AI 파이프라인 (Colab 권장, GPU 필요)
 `ai/` 스크립트를 번호 순서대로 실행합니다. 자세한 설명은 `docs/`의 YOLO 가이드 참고.

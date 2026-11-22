@@ -89,6 +89,22 @@ const PlaceSearch = (() => {
     return { match, suggestions: match ? [] : ranked.slice(0, limit).map((r) => r.place) };
   }
 
-  if (typeof module !== "undefined") module.exports = { search, similarity, jamo, initials };
-  return { search };
+  // 입력 중에는 오타 비교를 생략하고, 이름 또는 초성이 일치하는 곳만 보여 준다.
+  function complete(text, places, limit = 5) {
+    const query = normalize(text);
+    if (!query) return [];
+    const useInitials = /^[ㄱ-ㅎ]+$/.test(query);
+    const groups = [[], [], []];
+    for (const place of places) {
+      const name = normalize(place.name);
+      const key = useInitials ? initials(name) : name;
+      if (key === query) groups[0].push(place);
+      else if (key.startsWith(query)) groups[1].push(place);
+      else if (key.includes(query)) groups[2].push(place);
+    }
+    return groups.flatMap((group) => group.sort((a, b) => a.name.length - b.name.length)).slice(0, limit);
+  }
+
+  if (typeof module !== "undefined") module.exports = { search, complete, similarity, jamo, initials };
+  return { search, complete };
 })();
