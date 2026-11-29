@@ -19,22 +19,22 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
-  <link rel="stylesheet" href="style.css?v=11">
+  <link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
-<div class="app" data-screen="home">
+<div class="app" data-screen="map">
 
   <!-- 큰 지도: 지도·길 비교 화면에서 보인다 -->
   <div id="map" aria-label="지도"></div>
 
-  <!-- 01 시작 -->
-  <section class="screen" id="start" aria-label="시작">
+  <!-- 이동 유형 선택 -->
+  <section class="screen" id="start" aria-label="이동 유형 선택">
     <div class="glow glow-blue" aria-hidden="true"></div>
     <div class="glow glow-yellow" aria-hidden="true"></div>
     <div class="start-hero" data-icon="hill" aria-hidden="true"></div>
     <div class="start-copy">
-      <h1>가장 편한 길,<br>같이 찾아요</h1>
-      <p>부산의 언덕과 계단을 피해<br>유아차·캐리어로 가기 좋은 길을 알려드려요</p>
+      <h1>어떻게 이동하세요?</h1>
+      <p>이동 유형에 맞춰 계단과 경사가 적은 길을 찾아요.</p>
     </div>
     <div class="start-pick" role="radiogroup" aria-label="이동 유형">
       <button type="button" class="pick-card" data-profile="stroller" role="radio">
@@ -46,7 +46,7 @@
         <strong>여행용 캐리어</strong><span>덜 가파르게</span>
       </button>
     </div>
-    <div class="bottom-cta"><button type="button" class="btn-primary" id="start-btn">시작하기</button></div>
+    <div class="bottom-cta"><button type="button" class="btn-primary" data-back>지도로 돌아가기</button></div>
   </section>
 
   <!-- 02 홈 -->
@@ -121,9 +121,16 @@
 
   <!-- 지도 -->
   <section class="screen pass" id="mapview" aria-label="지도">
-    <div class="map-hint">
-      <button type="button" class="icon-btn" data-back aria-label="뒤로"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
-      <span id="map-hint" role="status">지도를 눌러 출발지를 고르세요</span>
+    <div class="map-tools">
+      <div class="map-toolbar">
+        <button type="button" class="icon-btn" id="map-back" data-back aria-label="뒤로" hidden><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
+        <button type="button" class="search-pill" data-go="search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <span>장소 검색</span>
+        </button>
+        <button type="button" class="chip chip-brand" id="map-profile" data-go="start" aria-label="이동 유형 선택">유아차</button>
+      </div>
+      <p class="map-hint" id="map-hint" role="status">지도를 눌러 출발지를 고르세요</p>
     </div>
     <div class="map-pick" id="map-pick" hidden>
       <p id="map-pick-text"></p>
@@ -214,6 +221,6 @@
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js"></script>
 <script src="place-search.js?v=6"></script>
-<script src="app.js?v=10"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>

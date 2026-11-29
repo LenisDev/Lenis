@@ -82,7 +82,7 @@ function go(screen, { reset = false } = {}) {
   else if (now && now !== "start") trail.push(now);
   show(screen);
 }
-function back() { show(trail.pop() ?? "home"); }
+function back() { show(trail.pop() ?? "map"); }
 
 function show(screen) {
   closePlaceOptions();
@@ -93,7 +93,10 @@ function show(screen) {
   if (scroller) scroller.scrollTop = 0;
   if (screen === "map" || screen === "route") {
     map.invalidateSize();
-    if (screen === "map") startMapPick();
+    if (screen === "map") {
+      $("#map-back").hidden = !trail.length;
+      startMapPick();
+    }
   }
   if (screen === "report") openReport();
 }
@@ -109,21 +112,27 @@ document.addEventListener("click", (e) => {
   }
 });
 
-// ---------- 시작 화면: 이동 유형 고르기 ----------
+// ---------- 이동 유형 고르기 ----------
 function selectProfile(key) {
   state.profile = key;
   store.set("lenis-profile", key);
-  $$(".pick-card").forEach((b) => b.setAttribute("aria-checked", b.dataset.profile === key));
-  const info = state.profiles.find((p) => p.key === key);
-  $("#profile-chip").textContent = info ? info.label.replace("여행용 ", "") : "";
+  $$(".pick-card").forEach((button) => {
+    const selected = button.dataset.profile === key;
+    button.setAttribute("aria-checked", selected);
+    if (selected) {
+      const label = button.querySelector("strong").textContent.replace("여행용 ", "");
+      for (const chip of [$("#map-profile"), $("#profile-chip")]) {
+        chip.textContent = label;
+        chip.setAttribute("aria-label", `이동 유형 바꾸기 (현재 ${label})`);
+      }
+    }
+  });
 }
 
 $(".start-pick").addEventListener("click", (e) => {
   const card = e.target.closest(".pick-card");
   if (card) selectProfile(card.dataset.profile);
 });
-$("#start-btn").addEventListener("click", () => go("home", { reset: true }));
-
 async function loadProfiles() {
   state.profiles = await api("/api/profiles");
   const saved = store.get("lenis-profile");
@@ -134,6 +143,7 @@ async function loadProfiles() {
 // 길 비교 화면의 칩을 누르면 다른 유형으로 같은 구간을 다시 계산한다
 $("#profile-chip").addEventListener("click", () => {
   const keys = state.profiles.map((p) => p.key);
+  if (!keys.length) return;
   selectProfile(keys[(keys.indexOf(state.profile) + 1) % keys.length]);
   searchRoutes();
 });
@@ -785,7 +795,10 @@ $("#report-form").addEventListener("submit", async (e) => {
 // ---------- 처음 ----------
 paintIcons();
 new MutationObserver(() => paintIcons()).observe(app, { childList: true, subtree: true });
-show(store.get("lenis-profile") ? "home" : "start");
+const savedProfile = store.get("lenis-profile");
+const hasSavedProfile = [...$$(".pick-card")].some((button) => button.dataset.profile === savedProfile);
+selectProfile(hasSavedProfile ? savedProfile : state.profile);
+show("map");
 loadProfiles().catch((err) => { console.error(err); $("#search-status").textContent = "서버에 연결하지 못했어요."; });
 loadStats().catch(console.error);
 loadObstacles().catch(console.error);
