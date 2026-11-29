@@ -69,6 +69,19 @@ def review(report_id: str, status: str, type_: str | None = None):
     raise KeyError(report_id)
 
 
+CLOSURE_TYPES = ("blocked", "construction")
+
+
+def closures():
+    """지금 지나갈 수 없는 곳 (승인된 공사·통제 제보). 누구나 보는 지도용이라 메모는 넣지 않는다."""
+    return [
+        {"id": r["id"], "lat": r["lat"], "lon": r["lon"], "type": r["triage"]["type"],
+         "label": TYPE_LABEL[r["triage"]["type"]], "since": r.get("reviewed_at") or r.get("created_at")}
+        for r in load_reports()
+        if r["status"] == "approved" and r["triage"]["type"] in CLOSURE_TYPES
+    ]
+
+
 def approved_obstacles():
     """경로 계산에 넣을 승인된 제보 (routing의 장애물 형식)."""
     return [

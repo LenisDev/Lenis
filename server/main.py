@@ -97,6 +97,12 @@ def post_report(report: Report):
     return reports.add_report(report.model_dump())
 
 
+@app.get("/api/closures")
+def get_closures():
+    # 공사·사고로 지금 지나갈 수 없는 곳 (관리자가 승인한 제보만, 메모 없이 위치와 종류만)
+    return reports.closures()
+
+
 def local_only(request: Request):
     # 제보에는 위치와 메모가 들어 있으므로 외부 주소(cloudflared)로 들어온 요청은 막는다
     if "cf-connecting-ip" in request.headers or request.client.host not in ("127.0.0.1", "::1", "localhost"):
