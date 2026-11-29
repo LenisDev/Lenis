@@ -5,7 +5,6 @@ const CENTER = [35.117, 129.0375];   // TODO: 조사 생활권 정해지면 serv
 const CLASS_LABEL = { stairs: "계단", curb: "턱", blocked: "지나갈 수 없음", ramp: "경사로", elevator: "엘리베이터" };
 const SOURCE_LABEL = { osm: "OpenStreetMap", ai: "AI 추정", survey: "현장 확인", report: "이용자 제보" };
 const GRADE_LIMIT = 30;     // 서버가 이 값에서 잘라낸다 (DEM 오차)
-const SAME_ROUTE_M = 15;    // 갈 때·올 때 길이 차이가 이보다 작으면 같은 길로 본다
 
 // 자주 가는 곳. 좌표는 OpenStreetMap의 장소 위치
 const TRIPS = [
@@ -82,7 +81,12 @@ function go(screen, { reset = false } = {}) {
   else if (now && now !== "start") trail.push(now);
   show(screen);
 }
-function back() { show(trail.pop() ?? "map"); }
+function back() {
+  const next = trail.pop() ?? "map";
+  const refreshRoute = app.dataset.screen === "start" && next === "route" && state.profile !== routeProfile;
+  show(next);
+  if (refreshRoute) searchRoutes();
+}
 
 function show(screen) {
   closePlaceOptions();
@@ -122,7 +126,7 @@ function selectProfile(key) {
     if (selected) {
       const label = button.querySelector("strong").textContent.replace("여행용 ", "");
       for (const chip of [$("#map-profile"), $("#profile-chip")]) {
-        chip.textContent = label;
+        chip.querySelector("strong").textContent = label;
         chip.setAttribute("aria-label", `이동 유형 바꾸기 (현재 ${label})`);
       }
     }
@@ -139,14 +143,6 @@ async function loadProfiles() {
   const known = state.profiles.some((p) => p.key === saved);
   selectProfile(known ? saved : state.profile);
 }
-
-// 길 비교 화면의 칩을 누르면 다른 유형으로 같은 구간을 다시 계산한다
-$("#profile-chip").addEventListener("click", () => {
-  const keys = state.profiles.map((p) => p.key);
-  if (!keys.length) return;
-  selectProfile(keys[(keys.indexOf(state.profile) + 1) % keys.length]);
-  searchRoutes();
-});
 
 // ---------- 큰 지도 ----------
 // 무드보드처럼 글자가 적고 밝은 지도: OpenFreeMap(키 없이 쓰는 OSM 벡터 지도)의 Positron을 바탕으로
@@ -228,7 +224,7 @@ function startMapPick() {
   routeLayer.clearLayers();
   entranceLayer.clearLayers();
   pinLayer.clearLayers();
-  $("#map-hint").textContent = "지도를 눌러 출발지를 고르세요";
+  $("#map-hint").textContent = "지도에서 출발할 곳을 눌러도 돼요";
   $("#map-pick").hidden = true;
 }
 
@@ -240,7 +236,7 @@ map.on("click", (e) => {
   pinLayer.clearLayers();
   picking.forEach((q, i) => L.marker(q, { icon: pinIcon(i ? "end" : "start") }).addTo(pinLayer));
   const done = picking.length === 2;
-  $("#map-hint").textContent = done ? "다시 누르면 처음부터 고를 수 있어요" : "이제 도착지를 눌러 주세요";
+  $("#map-hint").textContent = done ? "두 곳을 골랐어요. 다시 누르면 새로 고를 수 있어요" : "이제 도착할 곳을 누르세요";
   $("#map-pick").hidden = !done;
   if (done) $("#map-pick-text").textContent = `${placeLabel(picking[0])} → ${placeLabel(picking[1])}`;
 });
@@ -472,11 +468,14 @@ async function loadObstacles() {
 
 // ---------- 길 찾기 ----------
 const sheet = $("#sheet");
+let routeProfile = null;
+let returnRoute = null;
 
 function setExpanded(on) {
   sheet.classList.toggle("is-expanded", on);
-  $("#sheet-handle").setAttribute("aria-expanded", on);
-  $("#sheet-handle").setAttribute("aria-label", on ? "작게 보기" : "자세히 보기");
+  sheetHandle.setAttribute("aria-expanded", on);
+  sheetHandle.querySelector("span").textContent = on ? "요약만 보기"
+    : state.routes.length > 1 ? "다른 길과 비교하기" : "길 자세히 보기";
   if (!on) $("#sheet-body").scrollTop = 0;
 }
 // 손잡이를 위아래로 밀어 시트 크기를 바꾼다
@@ -507,14 +506,17 @@ sheetHandle.addEventListener("lostpointercapture", (e) => {
 
 async function searchRoutes() {
   const id = ++state.request;
+  routeProfile = state.profile;
+  returnRoute = null;
   clearSuggestions();
   if (app.dataset.screen !== "route") go("route");
   $("#route-title").textContent = `${state.startName} → ${state.endName}`;
-  setExpanded(false);
   state.routes = [];
+  setExpanded(false);
   routeLayer.clearLayers();
   entranceLayer.clearLayers();
-  $("#headline").hidden = true;
+  $("#route-summary").hidden = true;
+  sheetHandle.hidden = true;
   $("#route-tabs").innerHTML = "";
   $("#round-trip").hidden = true;
   $("#route-status").textContent = "편한 길을 찾고 있어요.";
@@ -522,13 +524,13 @@ async function searchRoutes() {
   map.fitBounds(L.latLngBounds([state.start, state.end]), fitPadding());
   $("#search-btn").disabled = true;
   try {
-    const data = await postJSON("/api/route", { start: state.start, end: state.end, profile: state.profile });
+    const data = await postJSON("/api/route", { start: state.start, end: state.end, profile: routeProfile });
     if (id !== state.request) return;
     state.routes = data.routes;
     state.selected = data.routes.length > 1 ? 1 : 0;
     $("#route-status").textContent = "";
     renderRoutes();
-    loadEntrances(state.end).catch(console.error);
+    loadEntrances(state.end, id).catch(console.error);
     loadRoundTrip(id).catch(console.error);
   } catch (err) {
     console.error(err);
@@ -540,89 +542,102 @@ async function searchRoutes() {
   }
 }
 
-// 경사 데이터가 없으면 0으로 보이지 않게 한다
-const withUnit = (value, unit) => (value === null || value === undefined ? "–" : `${value}${unit}`);
-const gradeText = (value) => (value === null ? "–" : value >= GRADE_LIMIT ? `${GRADE_LIMIT}%+` : `${value}%`);
-const mins = (r) => Math.max(1, Math.round(r.minutes));
+const number = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 2 });
+
+function formatDistance(meters) {
+  if (!Number.isFinite(meters)) return "정보 없음";
+  return meters < 1000 ? `${number.format(meters)} m` : `${number.format(meters / 1000)} km`;
+}
+
+function formatTime(minutes) {
+  if (!Number.isFinite(minutes)) return "시간 정보 없음";
+  if (minutes < 1) return "1분 미만";
+  const total = Math.round(minutes);
+  const hours = Math.floor(total / 60);
+  const remainder = total % 60;
+  if (!hours) return `${remainder}분`;
+  return remainder ? `${hours}시간 ${remainder}분` : `${hours}시간`;
+}
+
+const gradeText = (value) => !Number.isFinite(value) ? "정보 없음" : value >= GRADE_LIMIT ? `${GRADE_LIMIT}% 이상` : `${value}%`;
 const recommended = (routes) => routes[routes.length > 1 ? 1 : 0];
 function shortName(route) {
-  if (route.name === "최단 경로") return "최단 경로";
-  if (route.name === "오르막 최소 경로") return "오르막 최소";
-  return "편한 길";
+  if (route.name === "최단 경로") return "거리가 짧은 길";
+  if (route.name === "오르막 최소 경로") return "오르막이 적은 길";
+  return "Lenis 추천 길";
 }
 
-// 더 많은 쪽의 가파른 구간을 화살표와 함께 쓴다
-function steepText(r) {
-  if (r.steep_up_m === null) return { cls: "", text: "경사 정보 없음" };
-  if (!r.steep_up_m && !r.steep_down_m) return { cls: "", text: "가파른 곳 없음" };
-  return r.steep_down_m >= r.steep_up_m
-    ? { cls: "is-down", text: `↓가파른 ${r.steep_down_m}m` }
-    : { cls: "is-up", text: `↑가파른 ${r.steep_up_m}m` };
+function steepText(route) {
+  const { steep_up_m: up, steep_down_m: down } = route;
+  if (up === null || down === null) return "경사 정보 없음";
+  if (!up && !down) return "지도에 표시된 가파른 구간 없음";
+  return down > up ? `가파른 내리막 ${formatDistance(down)}` : `가파른 오르막 ${formatDistance(up)}`;
 }
 
-// 큰 숫자: 최단 경로보다 무엇이 얼마나 줄었는지 하나만 크게 보여 준다
-function headline(routes) {
-  const [base, easy] = [routes[0], recommended(routes)];
-  const extra = easy.length_m - base.length_m;
-  const extraMin = mins(easy) - mins(base);
-  const sub = extra > 0 ? `${extra}m${extraMin > 0 ? `, ${extraMin}분` : ""}만 더 걸으면 돼요` : "거리도 더 짧아요";
-  if (routes.length === 1) {
-    return { label: "이 구간은", value: "최단 경로", unit: "가 가장 편해요", sub: base.warnings[0] ?? `${base.length_m}m, ${mins(base)}분 걸려요` };
-  }
-  const stairs = base.stairs - easy.stairs;
-  if (stairs > 0) return { label: "계단을", value: `${stairs}곳`, unit: "피해요", sub };
-  const up = (base.steep_up_m ?? 0) - (easy.steep_up_m ?? 0);
-  const down = (base.steep_down_m ?? 0) - (easy.steep_down_m ?? 0);
-  if (up <= 0 && down <= 0) {
-    // 가파른 길이는 줄지 않았지만 가장 가파른 곳이 덜 가파르면 그걸 보여 준다
-    const eased = (base.max_grade ?? 0) - (easy.max_grade ?? 0);
-    if (eased >= 0.5) return { label: "가장 가파른 곳이", value: gradeText(easy.max_grade), unit: "로 낮아져요", sub: `최단 경로는 ${gradeText(base.max_grade)} · ${sub}` };
-    return { label: "두 길의 경사는", value: "비슷", unit: "해요", sub: `편한 길은 ${extra > 0 ? `${extra}m 더 걸어요` : "거리도 짧아요"}` };
-  }
-  return up >= down
-    ? { label: "가파른 오르막이", value: `${up}m`, unit: "줄어요", sub }
-    : { label: "갈 때는 가파른 내리막이", value: `${down}m`, unit: "줄어요", sub };
+function summaryNote(route) {
+  const stairs = `지도에 표시된 계단 ${route.stairs}곳`;
+  if (state.routes.length < 2 || route !== recommended(state.routes)) return stairs;
+  const shortest = state.routes[0];
+  const fewerStairs = shortest.stairs - route.stairs;
+  if (fewerStairs > 0) return `${stairs} · 짧은 길보다 ${fewerStairs}곳 적어요`;
+  if (shortest.steep_up_m === null || route.steep_up_m === null ||
+      shortest.steep_down_m === null || route.steep_down_m === null) return stairs;
+  const lessUphill = shortest.steep_up_m - route.steep_up_m;
+  const lessDownhill = shortest.steep_down_m - route.steep_down_m;
+  if (lessUphill <= 0 && lessDownhill <= 0) return stairs;
+  const comparison = lessUphill >= lessDownhill
+    ? `가파른 오르막이 ${formatDistance(lessUphill)} 짧아요`
+    : `가파른 내리막이 ${formatDistance(lessDownhill)} 짧아요`;
+  return `${stairs} · 짧은 길보다 ${comparison}`;
 }
 
 function renderRoutes() {
-  const h = headline(state.routes);
-  $("#headline-label").textContent = h.label;
-  $("#headline-value").textContent = h.value;
-  $("#headline-unit").textContent = h.unit;
-  $("#headline-sub").textContent = h.sub;
-  $("#headline").hidden = false;
-  $("#route-tabs").dataset.count = state.routes.length;
-  $("#route-tabs").innerHTML = state.routes.map((r, i) => {
-    const s = steepText(r);
+  $("#route-options").hidden = state.routes.length < 2;
+  const order = state.routes.map((_, i) => i);
+  if (order.length > 1) [order[0], order[1]] = [1, 0];
+  $("#route-tabs").innerHTML = order.map((i) => {
+    const route = state.routes[i];
     return `
-    <button type="button" class="route-tab" role="tab" data-index="${i}" aria-selected="${i === state.selected}">
-      <span class="tab-name">${esc(shortName(r))}</span>
-      <span class="tab-time">${mins(r)}분</span>
-      <span class="tab-detail">${r.length_m}m · <span class="${s.cls}">${s.text}</span></span>
+    <button type="button" class="route-tab" data-index="${i}" aria-pressed="${i === state.selected}">
+      <span class="route-option-top"><strong>${shortName(route)}</strong><span class="option-selected" aria-hidden="true">선택됨</span></span>
+      <span class="route-option-metrics">${formatTime(route.minutes)} · ${formatDistance(route.length_m)}</span>
+      <span class="route-option-detail">계단 ${route.stairs}곳 · ${steepText(route)}</span>
     </button>`;
   }).join("");
   renderSelected();
+  $("#route-summary").hidden = false;
+  sheetHandle.hidden = false;
+  setExpanded(false);
   fitRoutes();
 }
 
 function renderSelected() {
-  const r = state.routes[state.selected];
-  $$(".route-tab").forEach((t) => t.setAttribute("aria-selected", Number(t.dataset.index) === state.selected));
-  $("#direction-pills").innerHTML = r.downhill_m === null ? "" :
-    `<span class="pill is-down">↓ 내리막 ${r.downhill_m}m</span><span class="pill is-up">↑ 오르막 ${r.uphill_m}m</span>`;
-  $("#elevation").hidden = !r.elevation.length;
-  $("#slope-note").hidden = !r.elevation.length;
-  $("#elevation-chart").innerHTML = elevationChart(r);
+  const route = state.routes[state.selected];
+  $$(".route-tab").forEach((tab) => tab.setAttribute("aria-pressed", Number(tab.dataset.index) === state.selected));
+  $("#summary-label").textContent = state.routes.length === 1 ? "찾은 길" : shortName(route);
+  $("#summary-time").textContent = formatTime(route.minutes);
+  $("#summary-distance").textContent = formatDistance(route.length_m);
+  $("#summary-note").textContent = summaryNote(route);
+  const note = route.warnings.find((warning) => warning.includes("지나가기 어려운") || warning.includes("우회 불가"))
+    ?? route.warnings.find((warning) => warning.includes("경사 정보가 없습니다"))
+    ?? (route.max_grade === null ? "이 길의 경사 정보가 없어요." : "");
+  $("#summary-warning").textContent = note;
+  $("#summary-warning").hidden = !note;
+
+  $("#elevation").hidden = !route.elevation.length;
+  $("#slope-note").hidden = !route.elevation.length;
+  $("#elevation-chart").innerHTML = elevationChart(route);
   $("#stat-row").innerHTML = [
-    ["가파른<br>오르막", withUnit(r.steep_up_m, "m"), r.steep_up_m ? "is-up" : ""],
-    ["가파른<br>내리막", withUnit(r.steep_down_m, "m"), r.steep_down_m ? "is-down" : ""],
-    ["계단", `${r.stairs}곳`, r.stairs ? "is-up" : ""],
-    ["최대 경사", gradeText(r.max_grade), ""],
+    ["가파른 오르막", formatDistance(route.steep_up_m), route.steep_up_m ? "is-up" : ""],
+    ["가파른 내리막", formatDistance(route.steep_down_m), route.steep_down_m ? "is-down" : ""],
+    ["지도에 표시된 계단", `${route.stairs}곳`, route.stairs ? "is-up" : ""],
+    ["가장 가파른 경사", gradeText(route.max_grade), ""],
   ].map(([label, value, cls]) => `<div class="stat"><span>${label}</span><strong class="${cls}">${value}</strong></div>`).join("");
-  const notes = [...r.warnings];
-  if (r.sources.length) notes.push(`장애물 정보: ${r.sources.map((s) => SOURCE_LABEL[s] ?? s).join(", ")}`);
-  $("#warnings").innerHTML = notes.map((w) => `<li>${esc(w)}</li>`).join("");
+  const notes = route.warnings.filter((warning) => warning !== note);
+  if (route.sources.length) notes.push(`장애물 정보: ${route.sources.map((source) => SOURCE_LABEL[source] ?? source).join(", ")}`);
+  $("#warnings").innerHTML = notes.map((warning) => `<li>${esc(warning)}</li>`).join("");
   $("#warnings").hidden = !notes.length;
+  renderRoundTrip();
   drawRouteLines();
 }
 
@@ -684,26 +699,27 @@ function elevationChart(r) {
       <polyline points="${line(pts)}" fill="none" stroke="var(--brand)" stroke-width="2.5" stroke-linejoin="round"/>
       ${steep}
       <text class="chart-axis" x="0" y="${h - 4}">출발</text>
-      <text class="chart-axis" x="${w}" y="${h - 4}" text-anchor="end">${Math.round(maxD)}m</text>
+      <text class="chart-axis" x="${w}" y="${h - 4}" text-anchor="end">${formatDistance(maxD)}</text>
     </svg>`;
 }
 
-// 갈 때와 올 때를 같이 보여 준다. 내리막이었던 길은 돌아올 때 오르막이 된다
+// 선택한 경로의 예상 소요 시간과 돌아오는 길을 함께 보여 준다.
 async function loadRoundTrip(id) {
-  const data = await postJSON("/api/route", { start: state.end, end: state.start, profile: state.profile });
-  if (id !== state.request) return;
-  const [there, back] = [recommended(state.routes), recommended(data.routes)];
-  const differs = Math.abs(there.length_m - back.length_m) > SAME_ROUTE_M;
-  const title = !differs ? "돌아올 때도 같은 길이 편해요"
-    : there.steep_down_m > 0 ? "돌아올 땐 오르막이라 다른 길로 안내해요" : "돌아올 땐 다른 길이 더 편해요";
-  const leg = (label, r) => {
-    const s = steepText(r);
-    return `<div class="leg"><span>${label}</span><strong>${mins(r)}분 · ${r.length_m}m</strong><em class="${s.cls}">${s.text}</em></div>`;
-  };
-  $("#round-trip").innerHTML = `<strong class="round-title">${title}</strong>
-    <div class="legs">${leg("갈 때", there)}${leg("올 때", back)}</div>
+  const data = await postJSON("/api/route", { start: state.end, end: state.start, profile: routeProfile });
+  if (id !== state.request || !data.routes.length) return;
+  returnRoute = recommended(data.routes);
+  renderRoundTrip();
+}
+
+function renderRoundTrip() {
+  const panel = $("#round-trip");
+  panel.hidden = !returnRoute;
+  if (!returnRoute) return;
+  const leg = (label, route) =>
+    `<div class="leg"><span>${label}</span><strong>${formatTime(route.minutes)}</strong><span>${formatDistance(route.length_m)}</span><em>${steepText(route)}</em></div>`;
+  panel.innerHTML = `<h2 class="route-heading">갈 때와 돌아올 때</h2>
+    <div class="legs">${leg("갈 때", state.routes[state.selected])}${leg("돌아올 때", returnRoute)}</div>
     <button type="button" class="text-btn" id="round-go">돌아오는 길 보기</button>`;
-  $("#round-trip").hidden = false;
 }
 $("#round-trip").addEventListener("click", (e) => {
   if (!e.target.closest("#round-go")) return;
@@ -729,12 +745,13 @@ function fitRoutes() {
 }
 
 // ---------- 출입구 ----------
-async function loadEntrances([lat, lon]) {
+async function loadEntrances([lat, lon], id) {
   const items = await api(`/api/entrances?lat=${lat}&lon=${lon}`);
+  if (id !== state.request) return;
   entranceLayer.clearLayers();
   $("#entrances").hidden = !items.length;
   $("#entrances").innerHTML = `<strong>도착지 출입구</strong><ul>${items.map((e) =>
-    `<li>${esc(e.name)}<span>${e.distance_m}m · ${esc(e.checked_at)} 확인</span></li>`).join("")}</ul>`;
+    `<li>${esc(e.name)}<span>${formatDistance(e.distance_m)} · ${esc(e.checked_at)} 확인</span></li>`).join("")}</ul>`;
   items.forEach((e) => L.marker([e.lat, e.lon], { icon: pinIcon("entrance") }).bindTooltip(e.name).addTo(entranceLayer));
 }
 
