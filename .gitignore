@@ -1,5 +1,14 @@
-data/raw/
-data/processed/
+data/raw/*
+data/processed/*
+# 서버 실행에 꼭 필요한 작은 파일만 올린다 (도로망은 처음 실행 때 OSM에서 받아 만든다)
+!data/raw/dem/
+data/raw/dem/*
+!data/raw/dem/fabdem_busan.tif
+!data/processed/detections.csv
+!data/processed/osm_steps.csv
+!data/processed/osm_ramp_entrances.json
+!data/processed/places_seed.json
+# reports.json은 이용자 메모가 있어 절대 올리지 않는다
 __pycache__/
 *.pt
 .venv/
