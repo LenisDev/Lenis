@@ -19,17 +19,28 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
-  <link rel="stylesheet" href="style.css?v=13">
-<link rel="stylesheet" href="live.css?v=1">
+  <link rel="stylesheet" href="style.css?v=23">
+  <link rel="stylesheet" href="live.css?v=11">
 </head>
 <body>
-<div class="app" data-screen="map">
+<div class="app" data-screen="map" data-dir="tab">
 
   <!-- 큰 지도: 지도·길 비교 화면에서 보인다 -->
   <div id="map" aria-label="지도"></div>
 
+  <!-- 지도 위 둥근 버튼: 제보(길 비교·안내 중에만), 내 위치 -->
+  <div class="map-fabs" id="map-fabs">
+    <button type="button" class="fab fab-report" id="fab-report" aria-label="지금 있는 곳 제보하기">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l7 4V6L7 10zM17 9a4 4 0 0 1 0 6"/></svg>
+      <span>제보</span>
+    </button>
+    <button type="button" class="fab" id="locate-btn" aria-label="내 위치">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="7.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/></svg>
+    </button>
+  </div>
+
   <!-- 이동 유형 선택 -->
-  <section class="screen" id="start" aria-label="이동 유형 선택">
+  <section class="screen solid" id="start" aria-label="이동 유형 선택">
     <div class="glow glow-blue" aria-hidden="true"></div>
     <div class="glow glow-yellow" aria-hidden="true"></div>
     <div class="start-hero" data-icon="hill" aria-hidden="true"></div>
@@ -50,8 +61,8 @@
     <div class="bottom-cta"><button type="button" class="btn-primary" data-back>선택 완료</button></div>
   </section>
 
-  <!-- 02 홈 -->
-  <section class="screen scroll" id="home" aria-label="홈">
+  <!-- 홈 -->
+  <section class="screen solid scroll" id="home" aria-label="홈">
     <header class="brand"><span class="logo" data-icon="logo"></span><span>Lenis</span></header>
     <h1 class="page-title">어디로 갈까요?</h1>
     <button type="button" class="search-pill" data-go="search">
@@ -87,88 +98,137 @@
     </footer>
   </section>
 
-  <!-- 검색 -->
-  <section class="screen scroll" id="search" aria-label="길 찾기">
-    <button type="button" class="icon-btn back" data-back aria-label="뒤로">
-      <svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
-    </button>
-    <h1 class="page-title">어디로 갈까요?</h1>
-    <form id="route-form" autocomplete="off">
-      <div class="fields">
-        <div class="place-field">
-          <label class="field"><i class="dot dot-start" aria-hidden="true"></i><span>출발지</span>
-            <input id="start-input" placeholder="장소 이름 입력" enterkeyhint="next" required></label>
-          <div class="place-options" id="start-options" role="group" aria-label="출발지 추천" hidden></div>
+  <!-- 검색: 출발·도착을 한 상자에 넣고, 아래 목록에서 고르면 바로 길을 찾는다 -->
+  <section class="screen solid" id="search" aria-label="길 찾기">
+    <form id="route-form" class="search-head" autocomplete="off" novalidate>
+      <button type="button" class="icon-btn" data-back aria-label="뒤로">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+      </button>
+      <div class="od-box">
+        <div class="od-row">
+          <i class="dot dot-start" aria-hidden="true"></i><label class="sr-only" for="start-input">출발지</label>
+          <input id="start-input" type="text" placeholder="출발지 입력" enterkeyhint="next" autocapitalize="off" spellcheck="false">
+          <button type="button" class="clear-btn" data-clear="start" aria-label="출발지 지우기" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>
+          </button>
         </div>
-        <div class="place-field">
-          <label class="field"><i class="dot dot-end" aria-hidden="true"></i><span>도착지</span>
-            <input id="end-input" placeholder="장소 이름 입력" enterkeyhint="search" required></label>
-          <div class="place-options" id="end-options" role="group" aria-label="도착지 추천" hidden></div>
+        <div class="od-row">
+          <i class="dot dot-end" aria-hidden="true"></i><label class="sr-only" for="end-input">도착지</label>
+          <input id="end-input" type="text" placeholder="도착지 입력" enterkeyhint="search" autocapitalize="off" spellcheck="false">
+          <button type="button" class="clear-btn" data-clear="end" aria-label="도착지 지우기" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>
+          </button>
         </div>
-        <button type="button" class="icon-btn swap" id="swap-btn" aria-label="출발지와 도착지 바꾸기">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v14m0 0-3.5-3.5M8 18l3.5-3.5M16 20V6m0 0-3.5 3.5M16 6l3.5 3.5"/></svg>
-          <span>바꾸기</span>
-        </button>
       </div>
-      <p id="search-status" role="alert"></p>
-      <div id="place-suggest" hidden></div>
-      <button type="button" class="text-btn" data-go="map">지도에서 직접 고르기</button>
-      <div class="bottom-cta"><button type="submit" class="btn-primary" id="search-btn">편한 길 찾기</button></div>
-      <div class="card list-card">
-        <h2>자주 가는 곳</h2>
-        <ul class="trip-list" id="search-trips"></ul>
-      </div>
+      <button type="button" class="icon-btn swap" id="swap-btn" aria-label="출발지와 도착지 바꾸기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v14m0 0-3.5-3.5M8 18l3.5-3.5M16 20V6m0 0-3.5 3.5M16 6l3.5 3.5"/></svg>
+      </button>
+      <button type="submit" class="sr-only" tabindex="-1">길 찾기</button>
     </form>
+    <div class="search-body" id="search-body">
+      <p id="search-status" role="alert"></p>
+      <div id="search-results"></div>
+    </div>
   </section>
 
   <!-- 지도 -->
   <section class="screen pass" id="mapview" aria-label="지도">
-    <div class="map-tools">
-      <div class="map-toolbar">
-        <div class="map-toolbar-row">
-          <button type="button" class="icon-btn" id="map-back" data-back aria-label="뒤로" hidden><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
-          <span class="map-brand"><img src="icons/logo.svg" width="32" height="32" alt="">Lenis</span>
-          <button type="button" class="chip chip-brand profile-button" id="map-profile" data-go="start"><span>이동 유형</span><strong>유아차</strong></button>
-        </div>
-        <button type="button" class="map-search" data-go="search">
+    <div class="map-top" id="map-top">
+      <div class="map-bar">
+        <button type="button" class="map-search" id="map-search" data-go="search">
+          <img src="icons/logo.svg" width="30" height="30" alt="Lenis">
+          <span id="map-search-text">어디로 갈까요?</span>
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-          <span>출발지·도착지 검색</span>
+        </button>
+        <button type="button" class="profile-chip" id="map-profile" data-go="start">
+          <span>이동 유형</span><strong>유아차</strong>
         </button>
       </div>
-      <p class="map-hint" id="map-hint" role="status">지도에서 출발할 곳을 눌러도 돼요</p>
+      <!-- 검색 화면의 "지도에서 선택"으로 들어왔을 때 -->
+      <div class="map-bar map-bar-pick" id="map-pick-bar" hidden>
+        <button type="button" class="icon-btn" data-back aria-label="뒤로">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+        <strong id="map-pick-title">지도에서 도착지 선택</strong>
+      </div>
+      <p class="map-hint" id="map-hint" role="status"></p>
     </div>
-    <div class="map-pick" id="map-pick" hidden>
-      <p id="map-pick-text"></p>
-      <button type="button" class="btn-primary" id="map-pick-btn">이 두 곳으로 길 찾기</button>
+
+    <!-- 지도를 누르면 뜨는 장소 카드 -->
+    <div class="place-card" id="place-card" hidden>
+      <div class="place-head">
+        <span class="place-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+        </span>
+        <div class="place-text"><strong id="place-name"></strong><span id="place-sub"></span></div>
+        <button type="button" class="icon-btn" id="place-close" aria-label="닫기">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>
+        </button>
+      </div>
+      <div class="place-actions" id="place-actions"></div>
     </div>
   </section>
 
-  <!-- 03 길 비교 -->
+  <!-- 길 비교 -->
   <section class="screen pass" id="route" aria-label="길 비교">
-    <div class="top-bar">
-      <button type="button" class="icon-btn" data-back aria-label="뒤로"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
-      <img class="route-logo" src="icons/logo.svg" width="28" height="28" alt="Lenis">
-      <strong id="route-title"></strong>
-      <button type="button" class="chip chip-brand profile-button" id="profile-chip" data-go="start"><span>이동 유형</span><strong>유아차</strong></button>
-    </div>
-    <div class="sheet" id="sheet">
-      <div class="sheet-body" id="sheet-body">
-        <p id="route-status" role="status"></p>
-        <div class="route-summary" id="route-summary" aria-live="polite" hidden>
-          <p class="summary-label" id="summary-label"></p>
-          <p class="summary-metrics">
-            <span><span class="metric-label">예상 도보 시간</span><strong id="summary-time"></strong></span>
-            <span><span class="metric-label">거리</span><strong id="summary-distance"></strong></span>
-          </p>
-          <p class="summary-note" id="summary-note"></p>
-          <p class="summary-warning" id="summary-warning" hidden></p>
+    <div class="route-head" id="route-head">
+      <div class="route-od">
+        <button type="button" class="icon-btn" data-back aria-label="뒤로">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+        <div class="od-box od-compact">
+          <button type="button" class="od-row" data-edit="start" aria-label="출발지 바꾸기">
+            <i class="dot dot-start" aria-hidden="true"></i><span id="route-start"></span>
+          </button>
+          <button type="button" class="od-row" data-edit="end" aria-label="도착지 바꾸기">
+            <i class="dot dot-end" aria-hidden="true"></i><span id="route-end"></span>
+          </button>
         </div>
-        <div class="more" id="route-more">
-          <div id="route-options" hidden>
-            <h2 class="route-heading">어떤 길로 갈까요?</h2>
-            <div class="route-options" id="route-tabs" role="group" aria-label="비교할 길 선택"></div>
+        <button type="button" class="icon-btn swap" id="route-swap" aria-label="출발지와 도착지 바꾸기">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v14m0 0-3.5-3.5M8 18l3.5-3.5M16 20V6m0 0-3.5 3.5M16 6l3.5 3.5"/></svg>
+        </button>
+      </div>
+      <div class="seg" id="profile-tabs" role="tablist" aria-label="이동 유형"></div>
+    </div>
+
+    <!-- 안내 중: 위 안내판 -->
+    <div class="guide-top" id="guide-top" hidden>
+      <span class="guide-icon" id="guide-icon" aria-hidden="true"></span>
+      <div class="guide-text" role="status" aria-live="polite">
+        <strong id="guide-title"></strong><span id="guide-sub"></span>
+      </div>
+    </div>
+
+    <div class="sheet" id="sheet" data-state="peek">
+      <button type="button" class="sheet-grab" id="sheet-grab" aria-label="길 자세히 보기" aria-expanded="false" aria-controls="route-detail"><i></i></button>
+      <div class="sheet-scroll" id="sheet-scroll">
+        <div class="sheet-main" id="sheet-main">
+          <div class="route-loading" id="route-loading" hidden>
+            <div class="skeleton-card" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+            <p id="route-loading-text" role="status">편한 길을 찾고 있어요</p>
           </div>
-          <div class="stat-row" id="stat-row"></div>
+          <div class="route-error" id="route-error" hidden>
+            <p id="route-status" role="alert"></p>
+            <div class="route-error-actions">
+              <button type="button" class="btn-soft" id="route-retry">다시 시도</button>
+              <button type="button" class="btn-soft" data-edit="end">도착지 다시 고르기</button>
+            </div>
+          </div>
+          <div id="route-result" hidden>
+            <div class="route-cards" id="route-cards" role="listbox" aria-label="비교할 길" tabindex="-1"></div>
+            <div class="route-dots" id="route-dots" aria-hidden="true"></div>
+            <div class="route-actions">
+              <button type="button" class="btn-primary" id="guide-start">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 20l7-3.5L19 20z"/></svg>
+                <span>안내 시작</span>
+              </button>
+              <button type="button" class="btn-soft" id="detail-btn" aria-controls="route-detail" aria-expanded="false">자세히</button>
+            </div>
+          </div>
+        </div>
+        <div class="sheet-detail" id="route-detail">
+          <div id="compare" hidden></div>
+          <div class="stat-row" id="stat-row" hidden></div>
           <div class="card card-soft" id="elevation" hidden>
             <div class="card-head"><strong>길의 높낮이</strong>
               <span class="key key-up">가파른 오르막</span><span class="key key-down">가파른 내리막</span></div>
@@ -180,33 +240,48 @@
           <p class="note" id="slope-note">경사는 30m 간격 고도 자료로 추정한 값이라 실제와 다를 수 있어요.</p>
         </div>
       </div>
-      <button type="button" class="handle" id="sheet-handle" aria-controls="route-more" aria-expanded="false" hidden>
-        <span>길 자세히 보기</span>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>
-      </button>
+    </div>
+
+    <!-- 안내 중: 아래 남은 시간 -->
+    <div class="guide-bar" id="guide-bar" hidden>
+      <div class="guide-progress" aria-hidden="true"><i id="guide-progress"></i></div>
+      <div class="guide-row">
+        <div class="guide-info"><strong id="guide-time"></strong><span id="guide-rest"></span></div>
+        <button type="button" class="btn-end" id="guide-stop">안내 종료</button>
+      </div>
     </div>
   </section>
 
-  <!-- 04 제보 -->
-  <section class="screen scroll" id="report" aria-label="제보">
-    <button type="button" class="icon-btn back" data-back aria-label="뒤로"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
-    <div class="report-title">
-      <div><h1>지나가 보셨나요?</h1><p>알려주시면 다음 사람의 길이 편해져요</p></div>
-      <i data-icon="report"></i>
-    </div>
-    <form id="report-form">
-      <div class="mini-map card">
-        <div id="report-map"></div>
-        <span class="chip" id="report-place">지도를 눌러 위치를 고르세요</span>
+  <!-- 제보: 위 지도는 내 위치를 가운데에 두고 열린다. 지도를 움직여 가운데 핀을 맞춘다 -->
+  <section class="screen solid" id="report" aria-label="제보">
+    <div class="report-map-wrap">
+      <div id="report-map"></div>
+      <div class="center-pin" id="center-pin" aria-hidden="true">
+        <svg viewBox="0 0 32 40"><path d="M16 39C16 39 30 25.5 30 15A14 14 0 0 0 2 15C2 25.5 16 39 16 39Z"/><circle cx="16" cy="15" r="5.5"/></svg>
+        <i></i>
       </div>
-      <fieldset class="tiles">
+      <button type="button" class="fab fab-back" data-back aria-label="뒤로">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+      </button>
+      <span class="chip report-chip" id="report-place" role="status">위치를 찾고 있어요</span>
+      <span class="chip trail-key" id="trail-key" hidden><i aria-hidden="true"></i>방금 지나온 길</span>
+      <button type="button" class="fab report-locate" id="report-locate" aria-label="내 위치로 이동">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="7.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/></svg>
+      </button>
+    </div>
+    <form id="report-form" class="report-sheet">
+      <div class="report-title">
+        <div><h1>어디가 불편했나요?</h1><p>지도를 움직여 핀을 그 자리에 맞춰 주세요</p></div>
+        <i data-icon="report"></i>
+      </div>
+      <fieldset class="tiles" id="report-kinds">
         <legend class="sr-only">어땠나요?</legend>
-        <label><input type="radio" name="kind" value="passed" checked><span>잘 지나갔어요</span></label>
-        <label><input type="radio" name="kind" value="blocked"><span>못 지나갔어요</span></label>
         <label><input type="radio" name="kind" value="obstacle"><span>장애물이 있어요</span></label>
+        <label><input type="radio" name="kind" value="blocked"><span>못 지나갔어요</span></label>
         <label><input type="radio" name="kind" value="construction"><span>공사 중이에요</span></label>
+        <label><input type="radio" name="kind" value="passed"><span>잘 지나갔어요</span></label>
       </fieldset>
-      <fieldset class="chips-row">
+      <fieldset class="chips-row" id="report-obstacles" hidden>
         <legend class="sr-only">장애물 종류</legend>
         <label><input type="radio" name="obstacle" value="stairs"><span>계단</span></label>
         <label><input type="radio" name="obstacle" value="curb"><span>턱</span></label>
@@ -215,25 +290,33 @@
       </fieldset>
       <label class="memo"><span class="sr-only">메모</span>
         <textarea name="memo" rows="2" maxlength="300" placeholder="예) 유아차 바퀴가 걸리는 높은 턱이 있어요"></textarea></label>
-      <p id="report-status" role="status"></p>
+      <p id="report-status" role="alert"></p>
       <div class="bottom-cta"><button type="submit" class="btn-primary">제보 보내기</button></div>
     </form>
+    <div class="report-done" id="report-done" hidden>
+      <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="28"/><path d="m20 33 8 8 16-17"/></svg>
+      <strong>고마워요! 제보를 받았어요</strong>
+      <span>확인을 거쳐 길 안내에 반영할게요</span>
+    </div>
   </section>
 
   <!-- 아래 탭 -->
   <nav class="tabbar" id="tabbar" aria-label="메뉴">
-    <button type="button" data-go="home"><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/></svg>홈</button>
-    <button type="button" data-go="map"><svg viewBox="0 0 24 24"><path d="m9 4-5 2v14l5-2 6 2 5-2V4l-5 2zM9 4v14M15 6v14"/></svg>지도</button>
-    <button type="button" data-go="report"><svg viewBox="0 0 24 24"><path d="M4 10v4h3l7 4V6L7 10zM17 9a4 4 0 0 1 0 6"/></svg>제보</button>
+    <button type="button" data-go="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/></svg>홈</button>
+    <button type="button" data-go="map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4-5 2v14l5-2 6 2 5-2V4l-5 2zM9 4v14M15 6v14"/></svg>지도</button>
+    <button type="button" data-go="report"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l7 4V6L7 10zM17 9a4 4 0 0 1 0 6"/></svg>제보</button>
   </nav>
 
+  <!-- 알림 -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js"></script>
-<script src="place-search.js?v=6"></script>
-<script src="app.js?v=12"></script>
-<script src="live.js?v=3"></script>
+<script src="place-search.js?v=15"></script>
+<script src="geo.js?v=10"></script>
+<script src="app.js?v=22"></script>
+<script src="live.js?v=13"></script>
 </body>
 </html>
