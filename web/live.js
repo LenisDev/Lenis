@@ -64,6 +64,7 @@
 
   function onPos(pos) {
     me = [pos.coords.latitude, pos.coords.longitude];
+    window.liveMe = me;                    // 제보 화면 등 다른 화면도 내 위치를 쓴다
     draw(Math.min(pos.coords.accuracy || 30, 150));
     if (follow) firstFix ? map.setView(me, Math.max(map.getZoom(), 17)) : map.panTo(me, { animate: true });
     if (firstFix && app.dataset.screen === "map" && picking.length === 0) {
@@ -110,7 +111,7 @@
   function stop() {
     if (watchId !== null) navigator.geolocation.clearWatch(watchId);
     watchId = null;
-    me = null;
+    me = window.liveMe = null;
     dot = ring = null;
     liveLayer.clearLayers();
     btn.classList.remove("is-on", "is-follow");

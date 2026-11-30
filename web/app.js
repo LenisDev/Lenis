@@ -766,6 +766,12 @@ function openReport() {
     addBaseMap(reportMap);
     reportMap.on("click", (e) => setReportPlace([e.latlng.lat, e.latlng.lng]));
   }
+  // 제보는 보통 지금 서 있는 곳에서 하므로 내 위치(live.js)가 있으면 거기서 시작한다.
+  // 지도를 길게 눌러 열면 그 뒤에 누른 자리로 다시 바뀐다.
+  if (window.liveMe) {
+    reportMap.setView(window.liveMe, 18);
+    setReportPlace(window.liveMe);
+  }
   setTimeout(() => reportMap.invalidateSize(), 0);
 }
 
