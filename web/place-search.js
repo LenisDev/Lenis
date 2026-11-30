@@ -89,18 +89,45 @@ const PlaceSearch = (() => {
     return { match, suggestions: match ? [] : ranked.slice(0, limit).map((r) => r.place) };
   }
 
+  // 한글은 글자를 치는 도중에 모양이 바뀐다 ("서면"을 치면 서 → 섬 → 서며 → 서면).
+  // 마지막 글자가 아직 완성되지 않았어도 같은 장소가 계속 나오도록 마지막 글자만 넓게 맞춘다.
+  function typingPattern(query) {
+    const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const range = (from, count) => `[${String.fromCharCode(from)}-${String.fromCharCode(from + count - 1)}]`;
+    const choRange = (ch) => range(0xac00 + CHO.indexOf(ch) * 588, 588);
+    const head = query.slice(0, -1);
+    const last = query.at(-1);
+    const code = last.charCodeAt(0) - 0xac00;
+    let tail = escape(last);
+    if (head && CHO.includes(last)) tail = choRange(last);                     // "부ㅅ" → 부 + ㅅ으로 시작하는 글자
+    else if (code >= 0 && code < 11172) {
+      const jong = JONG[code % 28];
+      if (code % 28 === 0) tail = range(last.charCodeAt(0), 28);                // "부사" → 사, 산, 삼 …
+      else if (CHO.includes(jong)) tail = `(?:${last}|${String.fromCharCode(last.charCodeAt(0) - (code % 28))}${choRange(jong)})`;   // "섬" → 섬 또는 서 + ㅁ…
+    }
+    return new RegExp(escape(head) + tail);
+  }
+
   // 입력 중에는 오타 비교를 생략하고, 이름 또는 초성이 일치하는 곳만 보여 준다.
   function complete(text, places, limit = 5) {
     const query = normalize(text);
     if (!query) return [];
     const useInitials = /^[ㄱ-ㅎ]+$/.test(query);
+    const pattern = useInitials ? null : typingPattern(query);
     const groups = [[], [], []];
     for (const place of places) {
       const name = normalize(place.name);
-      const key = useInitials ? initials(name) : name;
-      if (key === query) groups[0].push(place);
-      else if (key.startsWith(query)) groups[1].push(place);
-      else if (key.includes(query)) groups[2].push(place);
+      if (useInitials) {
+        const key = initials(name);
+        if (key === query) groups[0].push(place);
+        else if (key.startsWith(query)) groups[1].push(place);
+        else if (key.includes(query)) groups[2].push(place);
+        continue;
+      }
+      if (name === query) { groups[0].push(place); continue; }
+      const at = name.search(pattern);
+      if (at === 0) groups[1].push(place);
+      else if (at > 0) groups[2].push(place);
     }
     return groups.flatMap((group) => group.sort((a, b) => a.name.length - b.name.length)).slice(0, limit);
   }
