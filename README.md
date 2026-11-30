@@ -57,6 +57,8 @@ cd server
 pip install -r requirements.txt
 uvicorn main:app --reload
 ```
+
+처음 clone해서 실행하면 부산 보행 도로망을 OpenStreetMap에서 받아 경사를 계산하느라 첫 경로 요청이 몇 분 걸립니다. 결과는 `data/processed/`에 저장돼 다음부터는 바로 뜹니다. 실행에 필요한 탐지·계단·출입구·고도(`data/raw/dem/fabdem_busan.tif`) 파일은 저장소에 들어 있습니다.
 브라우저에서 http://localhost:8000 접속.
 서비스 지역은 부산광역시 전체입니다 (`server/area.py`). 처음 경로를 계산할 때 부산 전체 보행 도로망(OpenStreetMap)을 내려받고(약 2분), 경사·장애물을 계산해 `data/processed/walk_graph_busan_ready.pkl`에 저장합니다. 이후에는 저장한 파일을 씁니다. 걸어서 갈 거리(직선 10km 이내)만 안내합니다.
 
