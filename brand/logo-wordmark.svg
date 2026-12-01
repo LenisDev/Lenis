@@ -1,13 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 260" width="640" height="260">
-  <!-- 편한길로 마크: 언덕을 곧장 오르지 않고 산복도로처럼 완만하게 꺾어 오르는 길 -->
-  <g transform="translate(40 50) scale(6.6667)">
-    <defs><clipPath id="r"><rect width="24" height="24" rx="7"/></clipPath></defs>
-    <g clip-path="url(#r)">
-      <rect width="24" height="24" fill="#1B64DA"/>
-      <path d="M0 24 L0 17 C5 9 9 5 13 5 C17 5 20 9 24 13 L24 24 Z" fill="#fff" fill-opacity=".22"/>
-      <path d="M4.5 19.5 L15 19.5 C18.2 19.5 18.2 14.5 15 14.5 L9 14.5 C5.8 14.5 5.8 9.5 9 9.5 L15.5 9.5" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-      <circle cx="18.4" cy="9.5" r="2.8" fill="#fff"/>
-    </g>
+  <!-- 편한길로: ㅍ의 아래 획이 완만한 길처럼 이어지고, 노란 점은 도착지 -->
+  <g transform="translate(40 50) scale(2.2222)">
+  <rect width="72" height="72" rx="17" fill="#3361C9"/>
+  <path d="M20.6 20.1H51.4M28.7 20.1V42M43.3 20.1V42M14.6 54.3Q38 53.5 57.4 43.8" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="57.4" cy="29.1" r="3.9" fill="#F6C657"/>
   </g>
   <text x="250" y="152" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif" font-weight="800" font-size="76" fill="#102640">편한길로</text>
   <text x="252" y="196" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif" font-weight="500" font-size="22" fill="#5B6B80">가장 빠른 길이 아니라, 나에게 가장 편한 길</text>

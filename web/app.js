@@ -144,17 +144,10 @@ const ICONS = {
   report: shadow(46, 85, 30) + `<path d="M24 40L62 22V70L24 54Z" fill="url(#b)"/><rect x="14" y="38" width="14" height="18" rx="5" fill="url(#w)"/><ellipse cx="62" cy="46" rx="8" ry="24" fill="url(#w)"/><path d="M30 56L34 74" stroke="#22324D" stroke-width="6" stroke-linecap="round"/><path d="M30 42L52 32" stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="3" stroke-linecap="round"/><path d="M76 34C80 38 82 42 82 46C82 50 80 54 76 58" stroke="#FFC342" stroke-width="4" stroke-linecap="round"/><path d="M84 28C90 34 92 40 92 46C92 52 90 58 84 64" stroke="#FFC342" stroke-opacity="0.6" stroke-width="4" stroke-linecap="round"/>`,
 };
 const LOGO = `<svg viewBox="0 0 72 72" aria-hidden="true">
-  <defs>
-    <linearGradient id="lg" x1="8" y1="0" x2="64" y2="72" gradientUnits="userSpaceOnUse"><stop stop-color="#3D86F5"/><stop offset="1" stop-color="#1B64DA"/></linearGradient>
-    <clipPath id="lr"><rect width="72" height="72" rx="21"/></clipPath>
-  </defs>
-  <!-- 편한길로: 언덕을 곧장 오르지 않고 산복도로처럼 완만하게 꺾어 오르는 길 -->
-  <g clip-path="url(#lr)">
-    <rect width="72" height="72" fill="url(#lg)"/>
-    <path d="M0 72V51C15 27 27 15 39 15C51 15 60 27 72 39V72Z" fill="#fff" fill-opacity=".22"/>
-    <path d="M13.5 58.5H45C54.6 58.5 54.6 43.5 45 43.5H27C17.4 43.5 17.4 28.5 27 28.5H46.5" fill="none" stroke="#fff" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
-    <circle cx="55.2" cy="28.5" r="8.4" fill="#fff"/>
-  </g>
+  <!-- 편한길로: ㅍ의 아래 획이 완만한 길처럼 이어지고, 노란 점은 도착지 -->
+  <rect width="72" height="72" rx="17" fill="#3361C9"/>
+  <path d="M20.6 20.1H51.4M28.7 20.1V42M43.3 20.1V42M14.6 54.3Q38 53.5 57.4 43.8" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="57.4" cy="29.1" r="3.9" fill="#F6C657"/>
 </svg>`;
 
 // 같은 그림이 여러 번 나와도 그라데이션이 섞이지 않게 id를 아이콘마다 다르게 붙인다
