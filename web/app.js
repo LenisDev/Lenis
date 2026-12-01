@@ -41,6 +41,17 @@ const store = {
   json(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } },
 };
 const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+// 진동을 지원하는 휴대폰에서는 길을 고르거나 시트가 걸리는 순간에 아주 짧게 떨린다 (지원하지 않으면 아무 일도 없다)
+function buzz(pattern = 8) {
+  if (REDUCED) return;
+  try { navigator.vibrate?.(pattern); } catch { /* 막혀 있어도 동작은 한다 */ }
+}
+// 클래스로 거는 짧은 애니메이션을 처음부터 다시 튼다
+function replay(el, cls) {
+  el.classList.remove(cls);
+  void el.offsetWidth;
+  el.classList.add(cls);
+}
 const inBusan = (p) => !!p && p[0] >= BUSAN.south && p[0] <= BUSAN.north && p[1] >= BUSAN.west && p[1] <= BUSAN.east;
 
 // ---------- 3D 아이콘 (Figma 시안과 같은 그림) ----------
@@ -153,7 +164,7 @@ function go(screen, { reset = false, push = false } = {}) {
 function back(hardware = false) {
   const now = app.dataset.screen;
   if (guide.on && now === "route") return stopGuide();
-  if (hardware && now === "route" && sheetState === "full") return setSheet("peek");
+  if (hardware && now === "route" && sheetState === "full") return setSheet("peek", true);
   if (hardware && now === "map" && cardOpen) return closePlaceCard();
   const next = navStack.pop() ?? "map";
   if (now === "map") mapPickFor = null;
@@ -480,7 +491,8 @@ function openPlaceCard(p) {
        <button type="button" class="btn-primary" data-act="end">도착</button>
        <button type="button" class="btn-soft" data-act="report">${UI.report}<span>제보</span></button>`;
   clearTimeout(cardTimer);
-  placeCard.classList.remove("is-closing");
+  placeCard.classList.remove("is-closing", "is-dragging", "is-settling");
+  placeCard.style.transform = "";
   placeCard.hidden = false;
   if (cardOpen && !REDUCED) {            // 이미 열려 있으면 한 번 톡 튀어 새 장소임을 알린다
     placeCard.classList.remove("is-pop");
@@ -505,7 +517,11 @@ function closePlaceCard(instant = false) {
   cardOpen = false;
   cardPlace = null;
   clearTimeout(cardTimer);
-  const hide = () => { placeCard.hidden = true; placeCard.classList.remove("is-closing", "is-pop"); };
+  const hide = () => {
+    placeCard.hidden = true;
+    placeCard.classList.remove("is-closing", "is-pop", "is-dragging", "is-settling");
+    placeCard.style.transform = "";
+  };
   if (instant || REDUCED) hide();
   else { placeCard.classList.add("is-closing"); cardTimer = setTimeout(hide, 180); }
   drawMapPins();
@@ -515,8 +531,53 @@ function closePlaceCard(instant = false) {
 }
 $("#place-close").addEventListener("click", () => closePlaceCard());
 
+// 장소 카드를 아래로 쓸어내리면 닫힌다. 조금만 내렸다 놓으면 제자리로 튕겨 돌아온다
+let cardDrag = null;
+let cardDragged = false;
+placeCard.addEventListener("pointerdown", (e) => {
+  if (!e.isPrimary || (e.pointerType === "mouse" && e.button !== 0) || !cardOpen) return;
+  cardDrag = { id: e.pointerId, y: e.clientY, at: e.clientY, time: e.timeStamp, speed: 0, moving: false };
+});
+window.addEventListener("pointermove", (e) => {
+  if (cardDrag?.id !== e.pointerId) return;
+  const dy = e.clientY - cardDrag.y;
+  if (!cardDrag.moving) {
+    if (Math.abs(dy) < 8) return;
+    cardDrag.moving = true;
+    cardDragged = true;
+    placeCard.classList.remove("is-settling");
+    placeCard.classList.add("is-dragging");
+  }
+  placeCard.style.transform = `translateY(${dy > 0 ? dy : dy / 5}px)`;   // 위로는 조금만 따라온다
+  const dt = e.timeStamp - cardDrag.time;
+  if (dt > 0) cardDrag.speed = (e.clientY - cardDrag.at) / dt;
+  cardDrag.at = e.clientY;
+  cardDrag.time = e.timeStamp;
+});
+function endCardDrag(e) {
+  if (cardDrag?.id !== e.pointerId) return;
+  const drag = cardDrag;
+  cardDrag = null;
+  if (!drag.moving) return;
+  setTimeout(() => { cardDragged = false; }, 80);     // 손을 뗄 때 따라오는 클릭만 버린다
+  placeCard.classList.remove("is-dragging");
+  const dy = e.clientY - drag.y;
+  if (e.type === "pointerup" && cardOpen && (dy > 70 || drag.speed > 0.5)) return closePlaceCard();
+  placeCard.classList.add("is-settling");
+  placeCard.style.transform = "";
+}
+window.addEventListener("pointerup", endCardDrag);
+window.addEventListener("pointercancel", endCardDrag);
+placeCard.addEventListener("click", (e) => {
+  if (!cardDragged) return;
+  cardDragged = false;
+  e.stopPropagation();
+  e.preventDefault();
+}, true);
+
 function tapMap(e) {
   if (app.dataset.screen !== "map") return;
+  if (e.type === "contextmenu") buzz(10);           // 길게 누른 것이 먹혔음을 알린다
   openPlaceCard([e.latlng.lat, e.latlng.lng]);
 }
 map.on("click", tapMap);
@@ -660,12 +721,18 @@ function defaultPanelHTML() {
     <section class="result-group"><h2 class="result-heading">자주 가는 곳</h2><ul class="trip-list">${tripHTML}</ul></section>`;
 }
 
+let searchPanel = "";
 function renderSearch() {
-  if (app.dataset.screen !== "search") return;
+  if (app.dataset.screen !== "search") { searchPanel = ""; return; }
   const text = activeInput.value.trim();
   const chosen = selectedPlaces.get(activeInput)?.name === activeInput.value;
+  const typing = !!text && !chosen && !parse(text);
   resultItems = [];
-  $("#search-results").innerHTML = text && !chosen && !parse(text) ? completionHTML(text) : defaultPanelHTML();
+  $("#search-results").innerHTML = typing ? completionHTML(text) : defaultPanelHTML();
+  // 글자를 칠 때마다가 아니라, 기본 목록 ↔ 검색 결과로 바뀌는 순간에만 살짝 나타나게 한다
+  const panel = typing ? "typing" : "default";
+  if (searchPanel && searchPanel !== panel && !REDUCED) replay($("#search-results"), "is-switch");
+  searchPanel = panel;
   $$("#route-form .od-row").forEach((row) => row.classList.toggle("is-active", row.contains(activeInput)));
 }
 
@@ -766,7 +833,13 @@ $("#search-results").addEventListener("click", (e) => {
   const kind = button.dataset.kind;
   if (kind === "place") choosePlace(activeInput, resultItems[i].name, [resultItems[i].lat, resultItems[i].lon]);
   else if (kind === "recent") choosePlace(activeInput, recents.places[i].name, [recents.places[i].lat, recents.places[i].lon]);
-  else if (kind === "forget") { recents.forgetPlace(i); renderSearch(); }
+  else if (kind === "forget") {
+    // 지우는 줄이 옆으로 빠진 뒤 목록을 다시 그린다
+    const row = button.closest("li");
+    if (row.classList.contains("is-removing")) return;
+    row.classList.add("is-removing");
+    setTimeout(() => { recents.forgetPlace(i); renderSearch(); }, REDUCED ? 0 : 170);
+  }
   else if (kind === "trip") runTrip(recents.trips[i]);
   else if (kind === "me") chooseMyPlace();
   else if (kind === "map") {
@@ -968,6 +1041,7 @@ const cardsEl = $("#route-cards");
 let routeProfile = null;
 let returnRoute = null;
 let loadingTimer = null;
+let firstDraw = false;
 
 function setRoutePhase(phase, message = "") {
   $("#route-loading").hidden = phase !== "loading";
@@ -1032,7 +1106,9 @@ function renderRoutes() {
   cardsEl.scrollLeft = 0;
   $("#route-dots").innerHTML = order.length > 1 ? order.map((i) => `<i data-index="${i}"></i>`).join("") : "";
   setRoutePhase("result");
+  firstDraw = true;                     // 처음에는 길이 천천히 그려지고, 그 뒤 바꿔 고를 때는 빠르게
   renderSelected();
+  firstDraw = false;
   measureSheet();
   fitRoutes();
 }
@@ -1103,6 +1179,7 @@ function renderSelected({ animate = true } = {}) {
 function selectRoute(i) {
   if (i === state.selected || !state.routes[i]) return;
   state.selected = i;
+  buzz();
   renderSelected();
   scrollToCard(i);
 }
@@ -1126,14 +1203,14 @@ cardsEl.addEventListener("scroll", () => {
       const d = Math.abs(card.offsetLeft + card.offsetWidth / 2 - middle);
       if (!best || d < best.d) best = { d, i: Number(card.dataset.index) };
     }
-    if (best && best.i !== state.selected) { state.selected = best.i; renderSelected(); }
+    if (best && best.i !== state.selected) { state.selected = best.i; buzz(); renderSelected(); }
   }, 110);
 }, { passive: true });
 cardsEl.addEventListener("click", (e) => {
   const card = e.target.closest(".route-card");
   if (!card) return;
   const i = Number(card.dataset.index);
-  if (i === state.selected) setSheet(sheetState === "full" ? "peek" : "full");   // 고른 카드를 한 번 더 누르면 자세히
+  if (i === state.selected) setSheet(sheetState === "full" ? "peek" : "full", true);   // 고른 카드를 한 번 더 누르면 자세히
   else selectRoute(i);
 });
 
@@ -1212,9 +1289,10 @@ function drawRouteLines({ animate = true } = {}) {
       if (!path) continue;
       path.setAttribute("pathLength", "1");
       path.classList.add("route-draw");
-      path.addEventListener("animationend", () => { path.classList.remove("route-draw"); path.removeAttribute("pathLength"); }, { once: true });
+      path.classList.toggle("is-quick", !firstDraw);
+      path.addEventListener("animationend", () => { path.classList.remove("route-draw", "is-quick"); path.removeAttribute("pathLength"); }, { once: true });
     }
-    steep.forEach((layer) => layer.getElement()?.classList.add("steep-in"));
+    steep.forEach((layer) => layer.getElement()?.classList.add("steep-in", ...(firstDraw ? [] : ["is-quick"])));
   }
   drawRouteLabels(animate);
 }
@@ -1232,7 +1310,9 @@ function drawRouteLabels(animate = true) {
     const px = map.latLngToContainerPoint(at);
     const crowded = placed.some((q) => Math.abs(q.x - px.x) < 120 && Math.abs(q.y - px.y) < 40);
     placed.push(px);
-    const cls = `route-label${on ? " is-on" : ""}${crowded ? " is-below" : ""}${animate && !REDUCED ? "" : " is-still"}`;
+    // 처음에는 길이 그려진 뒤에 톡 나타나고, 바꿔 고를 때는 고른 이름표만 바로 반응한다
+    const motion = !animate || REDUCED ? " is-still" : firstDraw ? "" : " is-quick";
+    const cls = `route-label${on ? " is-on" : ""}${crowded ? " is-below" : ""}${motion}`;
     const html = `<span class="${cls}">${badgeOf(i).text} · ${formatTime(state.routes[i].minutes)}</span>`;
     L.marker(at, { icon: L.divIcon({ className: "route-label-wrap", html, iconSize: [0, 0] }), zIndexOffset: on ? 1000 : 0, keyboard: false })
       .on("click", () => selectRoute(i)).addTo(labelLayer);
@@ -1342,8 +1422,10 @@ function measureSheet() {
   updateFabs();
 }
 
-function setSheet(next) {
+// feel: 사람이 직접 펼치거나 접었을 때 (그때만 손끝에 걸리는 느낌을 준다)
+function setSheet(next, feel = false) {
   if (next === "full" && sheet.dataset.phase !== "result") next = "peek";
+  if (feel && next !== sheetState) buzz();
   sheetState = next;
   sheet.dataset.state = next;
   const full = next === "full";
@@ -1355,7 +1437,7 @@ function setSheet(next) {
   if (!full) sheetScroll.scrollTop = 0;
   app.dataset.sheet = next;
 }
-$("#detail-btn").addEventListener("click", () => setSheet(sheetState === "full" ? "peek" : "full"));
+$("#detail-btn").addEventListener("click", () => setSheet(sheetState === "full" ? "peek" : "full", true));
 
 let sheetDrag = null;
 let dragged = false;
@@ -1390,13 +1472,15 @@ function endSheetDrag(e) {
   const drag = sheetDrag;
   sheetDrag = null;
   if (!drag.moving) return;
+  // 손가락으로 끌면 뒤따르는 클릭이 없어서, 표시를 지우지 않으면 다음에 누른 것이 먹히지 않는다
+  setTimeout(() => { dragged = false; }, 80);
   sheet.classList.remove("is-dragging");
   sheet.style.transform = "";
   const max = sheet.offsetHeight - peekHeight;
   const y = drag.base + (e.clientY - drag.y);
   // 빠르게 튕기면 그 방향으로, 천천히 놓으면 가까운 쪽으로
   const next = Math.abs(drag.speed) > 0.35 ? (drag.speed < 0 ? "full" : "peek") : y < max / 2 ? "full" : "peek";
-  setSheet(e.type === "pointercancel" ? sheetState : next);
+  setSheet(e.type === "pointercancel" ? sheetState : next, true);
 }
 window.addEventListener("pointerup", endSheetDrag);
 window.addEventListener("pointercancel", endSheetDrag);
@@ -1407,10 +1491,48 @@ sheet.addEventListener("click", (e) => {
   e.stopPropagation();
   e.preventDefault();
 }, true);
-$("#sheet-grab").addEventListener("click", () => setSheet(sheetState === "full" ? "peek" : "full"));
+$("#sheet-grab").addEventListener("click", () => setSheet(sheetState === "full" ? "peek" : "full", true));
+
+// 펼친 시트: 내용이 맨 위에 있을 때 아래로 당기면 접힌다 (손잡이를 찾지 않아도 되게).
+// 스크롤과 겹치지 않도록, 맨 위에서 아래쪽으로 시작한 손짓만 가져온다
+let pull = null;
+sheetScroll.addEventListener("touchstart", (e) => {
+  const t = e.touches[0];
+  pull = sheetState === "full" && e.touches.length === 1 && sheetScroll.scrollTop <= 0
+    ? { x: t.clientX, y: t.clientY, at: t.clientY, time: e.timeStamp, speed: 0, on: false } : null;
+}, { passive: true });
+sheetScroll.addEventListener("touchmove", (e) => {
+  if (!pull) return;
+  const t = e.touches[0];
+  const dx = t.clientX - pull.x, dy = t.clientY - pull.y;
+  if (!pull.on) {
+    if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+    if (dy <= 0 || Math.abs(dx) > Math.abs(dy) || sheetScroll.scrollTop > 0 || !e.cancelable) { pull = null; return; }
+    pull.on = true;
+    sheet.classList.add("is-dragging");
+  }
+  if (e.cancelable) e.preventDefault();
+  const max = sheet.offsetHeight - peekHeight;
+  sheet.style.transform = `translateY(${Math.max(0, dy > max ? max + (dy - max) / 4 : dy)}px)`;
+  const dt = e.timeStamp - pull.time;
+  if (dt > 0) pull.speed = (t.clientY - pull.at) / dt;
+  pull.at = t.clientY;
+  pull.time = e.timeStamp;
+}, { passive: false });
+function endPull(e) {
+  const drag = pull;
+  pull = null;
+  if (!drag?.on) return;
+  sheet.classList.remove("is-dragging");
+  sheet.style.transform = "";
+  const fold = e.type === "touchend" && (drag.at - drag.y > 90 || drag.speed > 0.45);
+  setSheet(fold ? "peek" : "full", true);
+}
+sheetScroll.addEventListener("touchend", endPull);
+sheetScroll.addEventListener("touchcancel", endPull);
 
 // ---------- 안내: 내 위치를 따라가며 남은 거리와 앞의 가파른 구간을 알려 준다 ----------
-const guide = { on: false, cum: [], total: 0, zones: [], offAt: 0, endTimer: null };
+const guide = { on: false, cum: [], total: 0, zones: [], offAt: 0, endTimer: null, title: "", tone: "" };
 
 // 길 위에서 p와 가장 가까운 점. dist: 길까지 거리, along: 출발점부터 그 점까지 거리
 function projectOnRoute(p, coords, cum) {
@@ -1467,6 +1589,8 @@ async function startGuide() {
   guide.zones = steepZones(route, guide.total);
   guide.offAt = Date.now() - 50000;       // 안내를 막 시작했을 때는 벗어났다고 바로 묻지 않는다
   guide.on = true;
+  guide.title = guide.tone = "";
+  buzz(12);
   setSheet("peek");
   app.dataset.guide = "on";
   $("#guide-top").hidden = false;
@@ -1545,6 +1669,13 @@ function updateGuide() {
   $("#guide-top").className = `guide-top ${tone}`;
   $("#guide-title").textContent = title;
   $("#guide-sub").textContent = sub;
+  // 안내 내용이 바뀐 순간에만 글자와 아이콘이 톡 바뀐다. 가파른 구간·이탈·도착처럼 상황이 달라지면 진동도 준다
+  if (title !== guide.title) {
+    if (guide.title && !REDUCED) { replay($(".guide-text"), "is-swap"); replay($("#guide-icon"), "is-swap"); }
+    if (guide.title && tone && tone !== guide.tone) buzz(tone === "is-done" ? [12, 80, 12] : tone === "is-warn" ? [20, 60, 20] : 14);
+    guide.title = title;
+    guide.tone = tone;
+  }
   $("#guide-time").textContent = arrived ? "도착" : `${formatTime(minutes)} 남음`;
   $("#guide-rest").textContent = `${formatDistance(near10(rest))} · ${arrival(minutes)}`;
   $("#guide-progress").style.transform = `scaleX(${Math.min(1, at.along / guide.total).toFixed(3)})`;
@@ -1575,6 +1706,7 @@ let reportTarget = null;              // 장소 카드의 "제보"로 왔을 때
 let reportReady = false;              // 위치가 정해졌는지 (내 위치, 지도에서 고른 곳, 직접 움직인 지도)
 let reportWaitFix = false;            // 내 위치를 아직 모르면 찾는 대로 그쪽으로 옮긴다
 let reportDoneTimer = null;
+let reportDragged = false;            // 사람이 지도를 끌어 옮겼는지 (핀이 내려앉을 때 진동을 줄지)
 
 function openReport() {
   const target = reportTarget;
@@ -1585,9 +1717,14 @@ function openReport() {
     reportMap = L.map("report-map", { zoomControl: false, attributionControl: false, zoomSnap: 0.25 }).setView(CENTER, 17);
     addBaseMap(reportMap);
     reportLayer = L.layerGroup().addTo(reportMap);
-    reportMap.on("dragstart", () => { reportReady = true; reportWaitFix = false; });
+    reportMap.on("dragstart", () => { reportReady = true; reportWaitFix = false; reportDragged = true; });
     reportMap.on("movestart", () => $("#center-pin").classList.add("is-moving"));
-    reportMap.on("moveend", () => { $("#center-pin").classList.remove("is-moving"); readReportPlace(); });
+    reportMap.on("moveend", () => {
+      $("#center-pin").classList.remove("is-moving");
+      if (reportDragged) buzz(6);       // 핀이 내려앉는 순간
+      reportDragged = false;
+      readReportPlace();
+    });
   }
   const me = Geo.me;
   const center = target ?? me ?? [map.getCenter().lat, map.getCenter().lng];
@@ -1610,13 +1747,15 @@ function readReportPlace() {
   const p = [c.lat, c.lng];
   state.reportAt = p;
   const chip = $("#report-place");
+  const before = chip.textContent;
   if (!reportReady) {
     chip.textContent = Geo.active ? "내 위치를 찾고 있어요" : "지도를 움직여 위치를 맞춰 주세요";
-    return;
+  } else {
+    const label = placeLabel(p);
+    const here = Geo.me && meters(Geo.me, p) < 15;
+    chip.textContent = here ? (label === "고른 위치" ? "지금 내 위치" : `내 위치 · ${label}`) : label === "고른 위치" ? fmt(p) : label;
   }
-  const label = placeLabel(p);
-  const here = Geo.me && meters(Geo.me, p) < 15;
-  chip.textContent = here ? (label === "고른 위치" ? "지금 내 위치" : `내 위치 · ${label}`) : label === "고른 위치" ? fmt(p) : label;
+  if (chip.textContent !== before && !REDUCED) replay(chip, "is-tick");   // 가리키는 곳이 바뀌었음을 알린다
 }
 
 function drawReportContext() {
@@ -1643,6 +1782,7 @@ $("#report-locate").addEventListener("click", async () => {
   if (!me) return toast("내 위치를 찾지 못했어요. 지도를 움직여 위치를 맞춰 주세요");
   reportReady = true;
   reportWaitFix = false;
+  replay($("#report-locate"), "is-ping");
   reportMap.flyTo(me, 18, { duration: 0.6 });
 });
 
@@ -1674,6 +1814,7 @@ $("#report-form").addEventListener("submit", async (e) => {
     form.reset();
     $("#report-obstacles").hidden = true;
     status.textContent = "";
+    buzz([10, 60, 14]);
     $("#report-done").hidden = false;
     clearTimeout(reportDoneTimer);
     reportDoneTimer = setTimeout(() => {
