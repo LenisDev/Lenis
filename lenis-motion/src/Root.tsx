@@ -26,9 +26,9 @@ export const RemotionRoot: React.FC = () => {
             { label: "계단", value: 1, display: "1곳", color: "#ED5C54", group: 0 },
             { label: "계단", value: 0, display: "0곳", color: "#1B64DA", group: 0 },
             { label: "최대 경사", value: 1, display: "약 30%", color: "#ED5C54", group: 1 },
-            { label: "최대 경사", value: 0.55, display: "약 17%", color: "#1B64DA", group: 1 },
+            { label: "최대 경사", value: 0.5, display: "약 15%", color: "#1B64DA", group: 1 },
             { label: "가파른 구간", value: 1, display: "약 600m", color: "#ED5C54", group: 2 },
-            { label: "가파른 구간", value: 0.8, display: "약 470m", color: "#1B64DA", group: 2 },
+            { label: "가파른 구간", value: 0.76, display: "약 450m", color: "#1B64DA", group: 2 },
           ],
         }}
       />
