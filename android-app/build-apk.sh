@@ -1,9 +1,8 @@
 #!/bin/bash
-# 지금 켜져 있는 서버 주소(배포_주소.txt)를 앱에 넣고 APK를 만든다. 결과: android-app/편한길로.apk
+# 서버 고정 주소를 앱에 넣고 APK를 만든다. 결과: android-app/편한길로.apk
 set -e
 cd "$(dirname "$0")"
-URL=$(cat ../배포_주소.txt 2>/dev/null || true)
-if [ -z "$URL" ]; then echo "먼저 lenis(또는 bash deploy.sh)로 서버를 켜 주세요."; exit 1; fi
+URL="${1:-https://macbookair.tail9fa2f6.ts.net}"   # 고정 주소 (Tailscale Funnel). 다른 주소는 인자로 넘긴다
 sed -i '' -E "s#const DEFAULT_SERVER = \".*\";#const DEFAULT_SERVER = \"$URL\";#" www/index.html
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 npx cap sync android >/dev/null

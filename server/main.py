@@ -105,7 +105,9 @@ def get_closures():
 
 def local_only(request: Request):
     # 제보에는 위치와 메모가 들어 있으므로 외부 주소(cloudflared)로 들어온 요청은 막는다
-    if "cf-connecting-ip" in request.headers or request.client.host not in ("127.0.0.1", "::1", "localhost"):
+    # cloudflared·Tailscale Funnel 같은 터널은 요청을 127.0.0.1에서 넘겨주므로, 터널이 붙이는 헤더가 있으면 외부 요청으로 본다
+    proxied = any(h in request.headers for h in ("cf-connecting-ip", "x-forwarded-for", "forwarded", "tailscale-funnel-request"))
+    if proxied or request.client.host not in ("127.0.0.1", "::1", "localhost"):
         raise HTTPException(403, "제보 관리는 이 노트북에서만 할 수 있습니다")
 
 
