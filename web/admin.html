@@ -51,8 +51,9 @@
   <div id="list"></div>
 </main>
 <script>
-const TYPE_LABEL = { stairs: "계단", curb: "턱", narrow: "좁은 보도", blocked: "지나갈 수 없음", construction: "공사", passed: "잘 지나감", etc: "기타" };
-const ROUTE_TYPES = ["stairs", "curb", "blocked", "construction"];
+const TYPE_LABEL = { stairs: "계단", curb: "턱", narrow: "좁은 보도", steep: "급경사", elevator: "엘리베이터 고장", blocked: "지나갈 수 없음", construction: "공사", passed: "잘 지나감", etc: "기타" };
+const ROUTE_TYPES = ["stairs", "curb", "narrow", "blocked", "construction"];
+const PROFILE_LABEL = { stroller: "유아차", tourist: "캐리어", elderly: "고령자", pregnant: "임산부", wheelchair: "장애인(휠체어)" };
 const KIND_LABEL = { passed: "잘 지나갔어요", blocked: "못 지나갔어요", obstacle: "장애물이 있어요", construction: "공사 중이에요" };
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 let filter = "pending";
@@ -90,7 +91,7 @@ function card(r) {
     <div class="head"><strong>${esc(t.summary)}</strong><time>${esc(r.created_at.replace("T", " ").slice(0, 16))}</time></div>
     <div class="tags">${tags}</div>
     ${r.memo ? `<p class="memo">${esc(r.memo)}</p>` : ""}
-    <p class="meta">고른 것: ${esc(KIND_LABEL[r.kind] ?? r.kind)}${r.obstacle ? ` · ${esc(TYPE_LABEL[r.obstacle] ?? r.obstacle)}` : ""} · ${esc({ stroller: "유아차", tourist: "캐리어" }[r.profile] ?? r.profile)} ·
+    <p class="meta">고른 것: ${esc(KIND_LABEL[r.kind] ?? r.kind)}${r.obstacle ? ` · ${esc(TYPE_LABEL[r.obstacle] ?? r.obstacle)}` : ""} · ${esc(PROFILE_LABEL[r.profile] ?? r.profile)} ·
       <a href="${map}" target="_blank" rel="noopener">지도에서 위치 보기</a></p>
     <div class="actions">
       <label>종류 <select>${options}</select></label>

@@ -19,8 +19,8 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
-  <link rel="stylesheet" href="style.css?v=25">
-  <link rel="stylesheet" href="live.css?v=13">
+  <link rel="stylesheet" href="style.css?v=27">
+  <link rel="stylesheet" href="live.css?v=15">
 </head>
 <body>
 <div class="app" data-screen="map" data-dir="tab">
@@ -51,11 +51,23 @@
     <div class="start-pick" role="radiogroup" aria-label="이동 유형">
       <button type="button" class="pick-card" data-profile="stroller" role="radio">
         <span class="pick-icon" data-icon="stroller"></span>
-        <strong>유아차</strong><span>계단 없이 완만하게</span>
+        <span class="pick-text"><strong>유아차</strong><span>계단 없이, 턱과 가파른 길은 피해서</span></span>
       </button>
       <button type="button" class="pick-card" data-profile="tourist" role="radio">
         <span class="pick-icon" data-icon="suitcase"></span>
-        <strong>여행용 캐리어</strong><span>덜 가파르게</span>
+        <span class="pick-text"><strong>여행용 캐리어</strong><span>계단과 가파른 길을 줄여서</span></span>
+      </button>
+      <button type="button" class="pick-card" data-profile="elderly" role="radio">
+        <span class="pick-icon" data-icon="elderly"></span>
+        <span class="pick-text"><strong>고령자</strong><span>계단과 가파른 오르막·내리막을 줄여서</span></span>
+      </button>
+      <button type="button" class="pick-card" data-profile="pregnant" role="radio">
+        <span class="pick-icon" data-icon="pregnant"></span>
+        <span class="pick-text"><strong>임산부</strong><span>계단과 가파른 길을 줄이고 여유 있게</span></span>
+      </button>
+      <button type="button" class="pick-card" data-profile="wheelchair" role="radio">
+        <span class="pick-icon" data-icon="wheelchair"></span>
+        <span class="pick-text"><strong>장애인</strong><span>휠체어 기준 · 계단과 턱 없이</span></span>
       </button>
     </div>
     <div class="bottom-cta"><button type="button" class="btn-primary" data-back>선택 완료</button></div>
@@ -63,21 +75,24 @@
 
   <!-- 홈 -->
   <section class="screen solid scroll" id="home" aria-label="홈">
-    <header class="brand"><span class="logo" data-icon="logo"></span><span>Lenis</span></header>
+    <header class="brand"><span class="logo" data-icon="logo"></span><span>Lenis</span>
+      <button type="button" class="profile-chip" id="home-profile" data-go="start"><span>이동 유형</span><strong>유아차</strong></button>
+    </header>
     <h1 class="page-title">어디로 갈까요?</h1>
+    <p class="home-guide" id="home-guide"></p>
     <button type="button" class="search-pill" data-go="search">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <span>도착지를 검색하세요</span>
     </button>
     <div class="bento">
       <button type="button" class="card card-brand card-big" data-go="search">
-        <strong>편한 길<br>찾기</strong><span>계단·급경사 피하기</span>
+        <strong>편한 길<br>찾기</strong><span id="home-goal">계단·급경사 피하기</span>
         <i class="card-icon" data-icon="hill"></i>
       </button>
       <div class="bento-side">
         <button type="button" class="card card-small" id="return-card">
           <strong>돌아오는 길</strong><span>방향 바꿔 보기</span>
-          <i class="card-icon" data-icon="stroller"></i>
+          <i class="card-icon" id="home-return-icon" data-icon="stroller"></i>
         </button>
         <button type="button" class="card card-small" data-go="report">
           <strong>장애물 제보</strong><span>계단·턱 알리기</span>
@@ -237,6 +252,7 @@
           <div class="card card-tint" id="round-trip" hidden></div>
           <div class="card card-soft" id="entrances" hidden></div>
           <ul class="warnings" id="warnings" hidden></ul>
+          <p class="note" id="profile-note"></p>
           <p class="note" id="slope-note">경사는 30m 간격 고도 자료로 추정한 값이라 실제와 다를 수 있어요.</p>
         </div>
       </div>
@@ -281,13 +297,8 @@
         <label><input type="radio" name="kind" value="construction"><span>공사 중이에요</span></label>
         <label><input type="radio" name="kind" value="passed"><span>잘 지나갔어요</span></label>
       </fieldset>
-      <fieldset class="chips-row" id="report-obstacles" hidden>
-        <legend class="sr-only">장애물 종류</legend>
-        <label><input type="radio" name="obstacle" value="stairs"><span>계단</span></label>
-        <label><input type="radio" name="obstacle" value="curb"><span>턱</span></label>
-        <label><input type="radio" name="obstacle" value="narrow"><span>좁은 보도</span></label>
-        <label><input type="radio" name="obstacle" value="etc"><span>기타</span></label>
-      </fieldset>
+      <!-- 장애물 종류: 고른 이동 유형에 중요한 것부터 app.js가 채운다 -->
+      <fieldset class="chips-row" id="report-obstacles" hidden></fieldset>
       <label class="memo"><span class="sr-only">메모</span>
         <textarea name="memo" rows="2" maxlength="300" placeholder="예) 유아차 바퀴가 걸리는 높은 턱이 있어요"></textarea></label>
       <p id="report-status" role="alert"></p>
@@ -314,9 +325,9 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js"></script>
-<script src="place-search.js?v=17"></script>
-<script src="geo.js?v=12"></script>
-<script src="app.js?v=25"></script>
-<script src="live.js?v=15"></script>
+<script src="place-search.js?v=19"></script>
+<script src="geo.js?v=14"></script>
+<script src="app.js?v=27"></script>
+<script src="live.js?v=17"></script>
 </body>
 </html>

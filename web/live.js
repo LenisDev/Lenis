@@ -162,8 +162,17 @@
   }
   new MutationObserver(noteClosuresNearRoute).observe($("#route-cards"), { childList: true });
 
-  // 앱을 열면 바로 내 위치를 따라간다 (권한을 이미 허용했으면 묻지 않고, 아니면 한 번 묻는다)
-  start(true);
+  // 앱을 열면 바로 내 위치를 따라간다 (권한을 이미 허용했으면 묻지 않고, 아니면 한 번 묻는다).
+  // 처음 와서 이동 유형을 고르는 중이면, 고르고 나서 묻는다
+  if (app.dataset.screen !== "start") start(true);
+  else {
+    const waitForPick = new MutationObserver(() => {
+      if (app.dataset.screen === "start") return;
+      waitForPick.disconnect();
+      start(true);
+    });
+    waitForPick.observe(app, { attributes: true, attributeFilter: ["data-screen"] });
+  }
 
   loadClosures();
   setInterval(loadClosures, 30000);       // 30초마다 새로 승인된 공사·통제를 반영

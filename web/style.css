@@ -157,17 +157,27 @@ h1, h2, p { margin: 0; }
 .glow { position: absolute; border-radius: 50%; filter: blur(70px); }
 .glow-blue { top: 40px; left: 10%; width: 80%; aspect-ratio: 1; background: var(--brand); opacity: .18; }
 .glow-yellow { top: 210px; right: 10%; width: 30%; aspect-ratio: 1; background: var(--accent); opacity: .3; filter: blur(45px); }
-.start-hero { position: relative; width: min(220px, 28vh); width: min(220px, 28dvh); aspect-ratio: 1; margin: min(72px, 7vh) auto 0; animation: float 4s ease-in-out infinite; }
+.start-hero { position: relative; width: min(132px, 17vh); width: min(132px, 17dvh); aspect-ratio: 1; margin: min(28px, 3vh) auto 0; animation: float 4s ease-in-out infinite; }
 @keyframes float { 50% { translate: 0 -8px; } }
-.start-copy { position: relative; padding-top: 24px; }
-.start-copy h1 { font-size: 30px; font-weight: 700; line-height: 1.36; }
-.start-copy p { margin-top: 10px; color: var(--muted); font-size: 16px; line-height: 1.5; }
-.start-pick { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding-top: 28px; }
-.pick-card { display: grid; gap: 2px; justify-items: start; padding: 16px; border: 2px solid transparent; border-radius: 22px; background: var(--bg); text-align: left; transition: border-color .2s, background-color .2s, transform .2s var(--spring); }
+.start-copy { position: relative; padding-top: 14px; }
+.start-copy h1 { font-size: 26px; font-weight: 700; line-height: 1.36; }
+.start-copy p { margin-top: 6px; color: var(--muted); font-size: 15px; line-height: 1.5; }
+.start-pick { position: relative; display: grid; gap: 8px; padding-top: 18px; }
+.pick-card { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 14px 8px 10px; border: 2px solid transparent; border-radius: 20px; background: var(--bg); text-align: left; transition: border-color .2s, background-color .2s, transform .2s var(--spring); }
 .pick-card:active { transform: scale(.97); }
-.pick-card strong { margin-top: 4px; font-size: 17px; font-weight: 700; transition: color .2s; }
-.pick-card > span:last-child { color: var(--muted); font-size: 13px; }
-.pick-icon { width: 64px; height: 64px; transition: transform .35s var(--spring); }
+.pick-text { flex: 1; display: grid; min-width: 0; }
+.pick-card strong { font-size: 16.5px; font-weight: 700; transition: color .2s; }
+.pick-text > span { color: var(--muted); font-size: 13px; line-height: 1.4; }
+.pick-icon { flex: none; width: 46px; height: 46px; transition: transform .35s var(--spring); }
+/* 고른 유형에는 오른쪽 동그라미에 체크가 톡 찍힌다 */
+.pick-card::after { content: ""; flex: none; width: 22px; height: 22px; border: 2px solid var(--route-short); border-radius: 50%; transition: border-color .2s, background-color .2s; }
+.pick-card[aria-checked="true"]::after { border-color: var(--primary-fill); background: var(--primary-fill) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 12.5 4 4 8-9'/%3E%3C/svg%3E") center / 15px no-repeat; animation: pick-pop .26s var(--spring); }
+/* 유형 선택 화면에 들어오면 카드가 차례로 올라온다 */
+.app[data-screen="start"] .pick-card { animation: rise-in .4s var(--ease) backwards; }
+.app[data-screen="start"] .pick-card:nth-child(2) { animation-delay: 40ms; }
+.app[data-screen="start"] .pick-card:nth-child(3) { animation-delay: 80ms; }
+.app[data-screen="start"] .pick-card:nth-child(4) { animation-delay: 120ms; }
+.app[data-screen="start"] .pick-card:nth-child(5) { animation-delay: 160ms; }
 .pick-card[aria-checked="true"] { border-color: var(--brand); background: var(--brand-soft); }
 .pick-card[aria-checked="true"] strong { color: var(--action); }
 .pick-card[aria-checked="true"] .pick-icon { transform: scale(1.12) rotate(-4deg); }
@@ -175,6 +185,9 @@ h1, h2, p { margin: 0; }
 /* ---------- 02 홈 ---------- */
 .brand { display: flex; align-items: center; gap: 8px; font-size: 19px; font-weight: 700; }
 .logo { width: 29px; height: 29px; }
+.brand .profile-chip { margin-left: auto; min-height: 44px; padding: 4px 12px; }
+.home-guide { margin: -8px 0 14px; color: var(--muted); font-size: 14px; line-height: 1.45; }
+.home-guide:empty { display: none; }
 .search-pill { display: flex; align-items: center; gap: 10px; width: 100%; height: 54px; padding: 0 18px; border: 0; border-radius: 18px; background: var(--surface); color: var(--muted); font-size: 16px; font-weight: 500; text-align: left; transition: transform .15s var(--ease); }
 .search-pill:active { transform: scale(.98); }
 .search-pill svg { width: 22px; height: 22px; stroke-width: 2.2; }
@@ -339,7 +352,7 @@ h1, h2, p { margin: 0; }
 /* 이동 유형 탭: 흰 손잡이가 고른 쪽으로 미끄러진다 */
 .seg { position: relative; display: grid; grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); margin: 0 6px 0 8px; padding: 3px; border-radius: 13px; background: var(--bg); }
 .seg-thumb { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / var(--n, 2)); border-radius: 10px; background: var(--surface); box-shadow: 0 1px 5px rgba(0, 0, 0, .14); transform: translateX(calc(var(--i, 0) * 100%)); transition: transform .36s var(--ease); }
-.seg button { position: relative; min-height: 36px; padding: 0 4px; border: 0; background: none; color: var(--muted); font-size: 14.5px; font-weight: 700; transition: color .2s, transform .12s var(--ease); }
+.seg button { position: relative; min-width: 0; min-height: 36px; padding: 0 2px; border: 0; background: none; color: var(--muted); font-size: 14px; font-weight: 700; white-space: nowrap; transition: color .2s, transform .12s var(--ease); }
 .seg button:active { transform: scale(.95); }
 .seg button[aria-selected="true"] { color: var(--action); }
 
@@ -566,6 +579,7 @@ h1, h2, p { margin: 0; }
 @keyframes pick-pop { 45% { scale: 1.04; } }
 .chips-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; animation: rise-in .3s var(--ease) backwards; }
 .chips-row span { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 14px; border: 1.5px solid var(--line); border-radius: 999px; font-size: 14px; font-weight: 700; transition: border-color .2s, background-color .2s, color .2s, transform .2s var(--spring); }
+.chips-row label.is-key span { border-color: var(--brand); color: var(--action); }
 .chips-row input:checked + span { border-color: var(--ink); background: var(--ink); color: var(--surface); animation: pick-pop .24s var(--ease); }
 .tiles input:focus-visible + span, .chips-row input:focus-visible + span { outline: 3px solid var(--brand); outline-offset: 2px; }
 .memo textarea { display: block; width: 100%; min-height: 72px; padding: 16px; border: 0; border-radius: 16px; outline: 0; background: var(--bg); font-size: 16px; resize: none; }
@@ -589,16 +603,18 @@ h1, h2, p { margin: 0; }
 .credits { margin-top: 20px; color: var(--muted); font-size: 10px; line-height: 1.4; text-align: center; }
 
 @media (max-height: 700px) {
-  .start-hero { width: min(152px, 24vh); margin-top: 16px; }
-  .start-copy, .start-pick { padding-top: 16px; }
-  .pick-icon { width: 48px; height: 48px; }
+  .start-hero { display: none; }
+  .start-copy { padding-top: 20px; }
+  .start-pick { padding-top: 14px; }
+  .pick-card { min-height: 58px; }
+  .pick-icon { width: 40px; height: 40px; }
   .route-card .spark { display: none; }
   .report-map-wrap { flex-basis: 38%; }
   .report-title i { display: none; }
 }
 
 @media (max-width: 360px) {
-  .pick-card { padding: 10px; }
+  .seg button { font-size: 13px; }
   .fact { padding: 6px; }
   .fact span { font-size: 11px; }
   .compare { font-size: 13.5px; }
