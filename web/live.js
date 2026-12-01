@@ -148,7 +148,7 @@
     for (const c of closures) {
       L.circle([c.lat, c.lon], { radius: 25, className: "closure-zone", interactive: false }).addTo(closureLayer);
       L.marker([c.lat, c.lon], { icon: closureIcon(c.type) })
-        .bindPopup(`<b>지금 지나갈 수 없어요</b><br>${esc(c.label)}${fmtSince(c.since)}<br><small>Lenis가 이 곳을 피해서 안내해요</small>`)
+        .bindPopup(`<b>지금 지나갈 수 없어요</b><br>${esc(c.label)}${fmtSince(c.since)}<br><small>편한길로가 이 곳을 피해서 안내해요</small>`)
         .addTo(closureLayer);
     }
   }

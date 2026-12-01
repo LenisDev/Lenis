@@ -1,4 +1,4 @@
-// Lenis 화면 동작. 화면 모양은 style.css, 화면 구성은 index.html에 있다.
+// 편한길로 화면 동작. 화면 모양은 style.css, 화면 구성은 index.html에 있다.
 // 화면 이동: go("home") 처럼 부르면 .app[data-screen]이 바뀐다.
 // 흐름: 지도(누르면 장소 카드) → 검색(고르면 바로 길 찾기) → 길 비교(카드를 옆으로 넘겨 비교) → 안내
 
@@ -190,14 +190,10 @@ Object.assign(ICONS, {
   wheelchair: shadow(46, 88, 32) + `<path d="M30 20L24 14" stroke="#22324D" stroke-width="5" stroke-linecap="round"/><rect x="27" y="18" width="10" height="34" rx="5" fill="url(#b)"/><rect x="27" y="44" width="38" height="11" rx="5.5" fill="url(#w)"/><path d="M62 50L72 70H82" stroke="#1B64DA" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="42" cy="66" r="19" stroke="#22324D" stroke-width="6" fill="none"/><circle cx="42" cy="66" r="13" stroke="#B9CEFF" stroke-width="2" fill="none"/><circle cx="42" cy="66" r="4.5" fill="url(#b)"/><circle cx="78" cy="80" r="5.5" fill="#22324D"/><circle cx="78" cy="80" r="2" fill="#B9CEFF"/>`,
 });
 const LOGO = `<svg viewBox="0 0 72 72" aria-hidden="true">
-  <defs>
-    <linearGradient id="lg" x1="8" y1="0" x2="64" y2="72" gradientUnits="userSpaceOnUse"><stop stop-color="#5AA5FF"/><stop offset="1" stop-color="#1B64DA"/></linearGradient>
-    <linearGradient id="lr" x1="24" y1="18" x2="56" y2="52" gradientUnits="userSpaceOnUse"><stop stop-color="#FFFFFF"/><stop offset="1" stop-color="#D3E5FF"/></linearGradient>
-  </defs>
-  <rect width="72" height="72" rx="18" fill="url(#lg)"/>
-  <path d="M24 17V38C24 47 29.5 52 38 52H53" stroke="#1B64DA" stroke-opacity="0.35" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(0 2.5)"/>
-  <path d="M24 17V38C24 47 29.5 52 38 52H53" stroke="url(#lr)" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-  <circle cx="51" cy="22" r="6.5" fill="#FFC342"/>
+  <!-- 편한길로: ㅍ의 아래 획이 완만한 길처럼 이어지고, 노란 점은 도착지 -->
+  <rect width="72" height="72" rx="17" fill="#3361C9"/>
+  <path d="M20.6 20.1H51.4M28.7 20.1V42M43.3 20.1V42M14.6 54.3Q38 53.5 57.4 43.8" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="57.4" cy="29.1" r="3.9" fill="#F6C657"/>
 </svg>`;
 
 // 같은 그림이 여러 번 나와도 그라데이션이 섞이지 않게 id를 아이콘마다 다르게 붙인다

@@ -25,10 +25,10 @@ export const RemotionRoot: React.FC = () => {
           bars: [
             { label: "계단", value: 1, display: "1곳", color: "#ED5C54", group: 0 },
             { label: "계단", value: 0, display: "0곳", color: "#1B64DA", group: 0 },
-            { label: "최대 경사", value: 1, display: "30%", color: "#ED5C54", group: 1 },
-            { label: "최대 경사", value: 0.587, display: "17.6%", color: "#1B64DA", group: 1 },
-            { label: "가파른 구간", value: 1, display: "575m", color: "#ED5C54", group: 2 },
-            { label: "가파른 구간", value: 0.797, display: "458m", color: "#1B64DA", group: 2 },
+            { label: "최대 경사", value: 1, display: "약 30%", color: "#ED5C54", group: 1 },
+            { label: "최대 경사", value: 0.55, display: "약 17%", color: "#1B64DA", group: 1 },
+            { label: "가파른 구간", value: 1, display: "약 600m", color: "#ED5C54", group: 2 },
+            { label: "가파른 구간", value: 0.8, display: "약 470m", color: "#1B64DA", group: 2 },
           ],
         }}
       />
@@ -42,8 +42,8 @@ export const RemotionRoot: React.FC = () => {
         defaultProps={{
           barWidth: 170,
           bars: [
-            { label: "최단", sub: "450m · 8분", value: 1, display: "227m", color: "#ED5C54" },
-            { label: "Lenis", sub: "615m · 10분", value: 0.621, display: "141m", color: "#1B64DA" },
+            { label: "최단", sub: "빠른 길", value: 1, display: "약 160m", color: "#ED5C54" },
+            { label: "Lenis", sub: "편한 길", value: 0.75, display: "약 120m", color: "#1B64DA" },
           ],
         }}
       />
@@ -58,9 +58,9 @@ export const RemotionRoot: React.FC = () => {
           dark: true,
           barWidth: 170,
           bars: [
-            { label: "부산역 → 초량6동", sub: "캐리어 · 311m → 88m", value: 1, display: "−72%", color: "#66A1FF" },
-            { label: "초량6동 → 새부산병원", sub: "유아차 · 227m → 141m", value: 0.528, display: "−38%", color: "#1B64DA" },
-            { label: "부산역 → 이바구캠프", sub: "유아차 · 계단 1 → 0", value: 0.278, display: "−20%", color: "#1B64DA" },
+            { label: "부산역 → 초량6동", sub: "캐리어", value: 0.2, display: "약 −5%", color: "#66A1FF" },
+            { label: "초량6동 → 새부산병원", sub: "유아차", value: 1, display: "약 −25%", color: "#1B64DA" },
+            { label: "부산역 → 이바구캠프", sub: "유아차 · 계단 없어짐", value: 0.8, display: "약 −20%", color: "#1B64DA" },
           ],
         }}
       />
@@ -74,9 +74,9 @@ export const RemotionRoot: React.FC = () => {
         defaultProps={{
           barWidth: 150,
           bars: [
-            { label: "계단", sub: "정밀도 0.642 · 재현율 0.591", value: 0.639, display: "0.639", color: "#1B64DA" },
-            { label: "턱", sub: "학습 박스 2,059개", value: 0.343, display: "0.343", color: "#66A1FF" },
-            { label: "경사로", sub: "학습 박스 583개", value: 0.318, display: "0.318", color: "#66A1FF" },
+            { label: "계단", sub: "가장 잘 찾음", value: 0.639, display: "약 0.6", color: "#1B64DA" },
+            { label: "턱", sub: "사진 부족", value: 0.343, display: "약 0.3", color: "#66A1FF" },
+            { label: "경사로", sub: "사진 부족", value: 0.318, display: "약 0.3", color: "#66A1FF" },
           ],
         }}
       />
@@ -89,12 +89,12 @@ export const RemotionRoot: React.FC = () => {
         height={520}
         defaultProps={{
           dark: true,
-          title: "AI가 찾은 장애물 1,076개",
+          title: "AI가 찾은 장애물 1,000개 이상",
           barWidth: 140,
           bars: [
-            { label: "경사로", value: 1, display: "652", color: "#66A1FF" },
-            { label: "계단", value: 0.571, display: "372", color: "#1B64DA" },
-            { label: "턱", value: 0.08, display: "52", color: "#ED5C54" },
+            { label: "경사로", value: 1, display: "650+", color: "#66A1FF" },
+            { label: "계단", value: 0.571, display: "370+", color: "#1B64DA" },
+            { label: "턱", value: 0.08, display: "50+", color: "#ED5C54" },
           ],
         }}
       />

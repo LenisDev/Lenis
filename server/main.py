@@ -31,7 +31,7 @@ ENTRANCE_FILES = (
     else [DATA / "processed" / "entrances.json", DATA / "processed" / "osm_ramp_entrances.json"]
 )
 
-app = FastAPI(title="Lenis API")
+app = FastAPI(title="편한길로 API")
 
 
 class RouteRequest(BaseModel):
