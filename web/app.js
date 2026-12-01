@@ -1,4 +1,4 @@
-// Lenis 화면 동작. 화면 모양은 style.css, 화면 구성은 index.html에 있다.
+// 편한길로 화면 동작. 화면 모양은 style.css, 화면 구성은 index.html에 있다.
 // 화면 이동: go("home") 처럼 부르면 .app[data-screen]이 바뀐다.
 // 흐름: 지도(누르면 장소 카드) → 검색(고르면 바로 길 찾기) → 길 비교(카드를 옆으로 넘겨 비교) → 안내
 
@@ -145,13 +145,16 @@ const ICONS = {
 };
 const LOGO = `<svg viewBox="0 0 72 72" aria-hidden="true">
   <defs>
-    <linearGradient id="lg" x1="8" y1="0" x2="64" y2="72" gradientUnits="userSpaceOnUse"><stop stop-color="#5AA5FF"/><stop offset="1" stop-color="#1B64DA"/></linearGradient>
-    <linearGradient id="lr" x1="24" y1="18" x2="56" y2="52" gradientUnits="userSpaceOnUse"><stop stop-color="#FFFFFF"/><stop offset="1" stop-color="#D3E5FF"/></linearGradient>
+    <linearGradient id="lg" x1="8" y1="0" x2="64" y2="72" gradientUnits="userSpaceOnUse"><stop stop-color="#3D86F5"/><stop offset="1" stop-color="#1B64DA"/></linearGradient>
+    <clipPath id="lr"><rect width="72" height="72" rx="21"/></clipPath>
   </defs>
-  <rect width="72" height="72" rx="18" fill="url(#lg)"/>
-  <path d="M24 17V38C24 47 29.5 52 38 52H53" stroke="#1B64DA" stroke-opacity="0.35" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(0 2.5)"/>
-  <path d="M24 17V38C24 47 29.5 52 38 52H53" stroke="url(#lr)" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-  <circle cx="51" cy="22" r="6.5" fill="#FFC342"/>
+  <!-- 편한길로: 언덕을 곧장 오르지 않고 산복도로처럼 완만하게 꺾어 오르는 길 -->
+  <g clip-path="url(#lr)">
+    <rect width="72" height="72" fill="url(#lg)"/>
+    <path d="M0 72V51C15 27 27 15 39 15C51 15 60 27 72 39V72Z" fill="#fff" fill-opacity=".22"/>
+    <path d="M13.5 58.5H45C54.6 58.5 54.6 43.5 45 43.5H27C17.4 43.5 17.4 28.5 27 28.5H46.5" fill="none" stroke="#fff" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="55.2" cy="28.5" r="8.4" fill="#fff"/>
+  </g>
 </svg>`;
 
 // 같은 그림이 여러 번 나와도 그라데이션이 섞이지 않게 id를 아이콘마다 다르게 붙인다
@@ -1073,7 +1076,7 @@ function badgeOf(i) {
 function shortName(route) {
   if (route === recommended(state.routes)) {
     if (unavoidable(route)) return "피할 수 없는 구간이 있는 길";
-    return route.name === "최단 경로" ? "가장 짧고 편한 길" : "Lenis 추천 길";
+    return route.name === "최단 경로" ? "가장 짧고 편한 길" : "편한길로 추천 길";
   }
   if (route.name === "최단 경로") return "거리가 짧은 길";
   if (route.name === "오르막 최소 경로") return "오르막이 적은 길";
