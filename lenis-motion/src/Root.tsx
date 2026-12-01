@@ -20,7 +20,7 @@ export const RemotionRoot: React.FC = () => {
         width={1728}
         height={530}
         defaultProps={{
-          legend: [{ label: "최단 경로", color: "#ED5C54" }, { label: "Lenis", color: "#1B64DA" }],
+          legend: [{ label: "최단 경로", color: "#ED5C54" }, { label: "편한길로", color: "#1B64DA" }],
           barWidth: 130,
           bars: [
             { label: "계단", value: 1, display: "1곳", color: "#ED5C54", group: 0 },
@@ -43,7 +43,7 @@ export const RemotionRoot: React.FC = () => {
           barWidth: 170,
           bars: [
             { label: "최단", sub: "빠른 길", value: 1, display: "약 160m", color: "#ED5C54" },
-            { label: "Lenis", sub: "편한 길", value: 0.75, display: "약 120m", color: "#1B64DA" },
+            { label: "편한길로", sub: "편한 길", value: 0.75, display: "약 120m", color: "#1B64DA" },
           ],
         }}
       />

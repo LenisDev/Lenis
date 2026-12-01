@@ -38,10 +38,10 @@ export const RouteDraw: React.FC = () => {
       <div style={{ position: "absolute", left: 120, top: 100, fontFamily: noto, fontWeight: 700, fontSize: 40, color: C.muted }}>부산역 → 이바구캠프 · 유아차</div>
       {[
         { x: 120, y: 200, s: cardA, color: C.red, title: "최단 경로", a: "계단 1곳", b: "최대 경사 30%" },
-        { x: 120, y: 390, s: cardB, color: C.blueL, title: "Lenis", a: "계단 0곳", b: "최대 경사 17.6%" },
+        { x: 120, y: 390, s: cardB, color: C.blueL, title: "편한길로", a: "계단 0곳", b: "최대 경사 약 17%" },
       ].map((c) => (
         <div key={c.title} style={{ position: "absolute", left: c.x, top: c.y, width: 620, padding: "26px 34px", borderRadius: 28, background: C.card, borderLeft: `10px solid ${c.color}`, opacity: c.s, transform: `translateX(${(1 - c.s) * -40}px)` }}>
-          <div style={{ fontFamily: c.title === "Lenis" ? inter : noto, fontWeight: 800, fontSize: 34, color: c.color }}>{c.title}</div>
+          <div style={{ fontFamily: c.title === "편한길로" ? inter : noto, fontWeight: 800, fontSize: 34, color: c.color }}>{c.title}</div>
           <div style={{ fontFamily: noto, fontWeight: 900, fontSize: 56, color: C.white }}>{c.a}<span style={{ color: C.muted, fontSize: 36, fontWeight: 700 }}>{"  ·  " + c.b}</span></div>
         </div>
       ))}
