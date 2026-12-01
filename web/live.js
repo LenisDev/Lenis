@@ -43,6 +43,7 @@
   function onPosition({ me, accuracy }) {
     draw(me, accuracy);
     btn.classList.add("is-on");
+    btn.classList.remove("is-finding");
     if (!inBusan(me)) {
       // 서비스 지역(부산) 밖이면 지도를 그쪽으로 끌고 가지 않는다
       if (firstFix && !toldOutside) {
@@ -93,13 +94,13 @@
     if (type === "position") onPosition(detail);
     else if (type === "error") onError(detail);
     else if (type === "start") {
-      btn.classList.add("is-on");
+      btn.classList.add("is-on", "is-finding");     // 위치를 찾는 동안 버튼이 숨 쉬듯 깜빡인다
       btn.classList.toggle("is-follow", follow);
       keepAwake();
     } else if (type === "stop") {
       dot = ring = null;
       liveLayer.clearLayers();
-      btn.classList.remove("is-on", "is-follow");
+      btn.classList.remove("is-on", "is-follow", "is-finding");
       wake?.release?.();
       wake = null;
     }
@@ -112,6 +113,7 @@
     if (!me) return toast("내 위치를 찾고 있어요");
     if (!inBusan(me)) return toast("부산 밖에서는 내 위치로 이동하지 않아요");
     setFollow(true);
+    replay(btn, "is-ping");                 // 내 위치로 돌아왔음을 버튼에서 퍼지는 고리로 알린다
     map.setView(me, Math.max(map.getZoom(), 17), { animate: true });
   });
   map.on("dragstart", () => setFollow(false));
