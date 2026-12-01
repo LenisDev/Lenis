@@ -1,5 +1,5 @@
 /*
-  Lenis 화면 스타일. Figma "Lenis 시안 v2"를 따른다 (토스 느낌, 벤토 카드, 큰 숫자).
+  편한길로 화면 스타일. Figma "편한길로 시안 v2"를 따른다 (토스 느낌, 벤토 카드, 큰 숫자).
   .app[data-screen]이 지금 보이는 화면을 정한다: start / home / search / map / route / report
   .app[data-dir]는 화면이 바뀌는 방향이다: forward(앞으로) / back(뒤로) / tab(탭 전환)
   색은 아래 변수에서만 바꾼다. 휴대폰이 어두운 모드면 자동으로 다크 색을 쓴다.

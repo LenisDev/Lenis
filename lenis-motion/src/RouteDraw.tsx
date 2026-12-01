@@ -2,7 +2,7 @@ import React from "react";
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig, Easing } from "remotion";
 import { C, inter, noto } from "./theme";
 
-// 등고선 위에 최단 경로(빨강, 언덕을 곧장 넘음)와 Lenis 경로(파랑, 둘러 감)가 그려진다.
+// 등고선 위에 최단 경로(빨강, 언덕을 곧장 넘음)와 편한길로 경로(파랑, 둘러 감)가 그려진다.
 const SHORT = "M 360 860 L 760 640 L 1060 430 L 1500 250";
 const LENIS = "M 360 860 C 620 900 900 860 1120 720 S 1440 470 1500 250";
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
@@ -12,7 +12,7 @@ export const RouteDraw: React.FC = () => {
   const { fps } = useVideoConfig();
   const ease = Easing.inOut(Easing.cubic);
   const pShort = interpolate(frame, [12, 60], [0, 1], { ...clamp, easing: ease });
-  const pLenis = interpolate(frame, [62, 120], [0, 1], { ...clamp, easing: ease });
+  const pComfort = interpolate(frame, [62, 120], [0, 1], { ...clamp, easing: ease });
   const stair = spring({ frame: frame - 44, fps, config: { damping: 9, stiffness: 160 } });
   const cardA = spring({ frame: frame - 58, fps, config: { damping: 20 } });
   const cardB = spring({ frame: frame - 118, fps, config: { damping: 20 } });
@@ -27,7 +27,7 @@ export const RouteDraw: React.FC = () => {
             transform={`rotate(-18 980 500)`} opacity={interpolate(frame, [i * 2, i * 2 + 16], [0, 1], clamp)} />
         ))}
         <path d={SHORT} fill="none" stroke={C.red} strokeWidth={14} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={L} strokeDashoffset={L * (1 - pShort)} opacity={interpolate(frame, [120, 140], [1, 0.35], clamp)} />
-        <path d={LENIS} fill="none" stroke={C.blueL} strokeWidth={16} strokeLinecap="round" strokeDasharray={L} strokeDashoffset={L * (1 - pLenis)} />
+        <path d={LENIS} fill="none" stroke={C.blueL} strokeWidth={16} strokeLinecap="round" strokeDasharray={L} strokeDashoffset={L * (1 - pComfort)} />
         <circle cx={360} cy={860} r={18} fill={C.white} />
         <circle cx={1500} cy={250} r={18} fill={C.white} opacity={interpolate(frame, [50, 60], [0, 1], clamp)} />
         <g transform={`translate(905 535) scale(${stair})`}>

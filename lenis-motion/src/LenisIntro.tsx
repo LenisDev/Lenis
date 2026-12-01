@@ -2,7 +2,7 @@ import React from "react";
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig, Easing } from "remotion";
 import { C, inter, noto } from "./theme";
 
-// 가장 빠른 길 (회색 띠) → 한 줄이 '가장 편한 길'(파랑)로 바뀜 → Lenis 로고
+// 가장 빠른 길 (회색 띠) → 한 줄이 '가장 편한 길'(파랑)로 바뀜 → 편한길로 로고
 const Band: React.FC<{ text: string; y: number; speed: number; color: string; dir: 1 | -1; opacity: number }> = ({ text, y, speed, color, dir, opacity }) => {
   const frame = useCurrentFrame();
   // 같은 묶음을 두 번 이어 붙이고 0 → -50%로 움직이면 이음새 없이 반복된다
@@ -48,7 +48,7 @@ export const LenisIntro: React.FC = () => {
       </AbsoluteFill>
       <AbsoluteFill style={{ justifyContent: "center", alignItems: "center", opacity: fadeEnd }}>
         <div style={{ fontFamily: inter, fontWeight: 800, fontSize: 300, color: C.white, letterSpacing: -10, transform: `translateY(${(1 - logo) * 60}px) scale(${0.9 + logo * 0.1})`, opacity: logo }}>
-          Lenis
+          편한길로
         </div>
         <div style={{ fontFamily: noto, fontWeight: 700, fontSize: 52, color: C.sky, marginTop: 8, opacity: tag, transform: `translateY(${(1 - tag) * 24}px)` }}>
           가장 빠른 길이 아니라, 나에게 가장 편한 길
