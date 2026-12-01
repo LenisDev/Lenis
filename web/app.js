@@ -52,6 +52,83 @@ function replay(el, cls) {
   void el.offsetWidth;
   el.classList.add(cls);
 }
+// ---------- 숫자가 0에서 올라오고, 그래프가 그려지는 효과 ----------
+// 숫자: data-count가 붙은 글자 속 숫자만 0에서 원래 값까지 올린다 ("84,983개", "1.49 km", "1시간 5분").
+// 어떤 경우에도 끝나면 원래 글자로 돌아오고, 도중에 다른 코드가 글자를 바꾸면 그 글자를 따른다.
+const NUMBER = /\d[\d,]*(?:\.\d+)?/g;
+const counts = new WeakMap();
+function countUp(el, { duration = 700, delay = 0 } = {}) {
+  const before = counts.get(el);
+  const final = before && el.textContent === before.last ? before.final : el.textContent;
+  if (before) before.stop();
+  const parts = final.match(NUMBER);
+  if (REDUCED || !parts) return;
+  const targets = parts.map((p) => ({ value: Number(p.replace(/,/g, "")), decimals: (p.split(".")[1] ?? "").length, comma: p.includes(",") }));
+  if (!targets.some((t) => t.value > 0)) return;
+  const run = { final, last: final, frame: 0, guard: 0 };
+  const put = (text) => {
+    run.last = text;
+    // 글자 노드만 바꾼다 (요소를 갈아 끼우지 않아 다른 감시 코드를 깨우지 않는다)
+    if (el.childNodes.length === 1 && el.firstChild.nodeType === 3) el.firstChild.nodeValue = text;
+    else el.textContent = text;
+  };
+  const write = (k) => {
+    let i = 0;
+    put(final.replace(NUMBER, () => {
+      const t = targets[i++];
+      const v = t.value * k;
+      return t.comma ? v.toLocaleString("ko-KR", { minimumFractionDigits: t.decimals, maximumFractionDigits: t.decimals }) : v.toFixed(t.decimals);
+    }));
+  };
+  run.stop = () => {
+    cancelAnimationFrame(run.frame);
+    clearTimeout(run.guard);
+    if (counts.get(el) !== run) return;
+    counts.delete(el);
+    if (el.textContent === run.last) put(final);
+    el.classList.remove("is-counting");
+  };
+  counts.set(el, run);
+  el.classList.add("is-counting");
+  write(0);
+  const t0 = performance.now() + delay;
+  const step = (now) => {
+    const t = Math.min(Math.max(now - t0, 0) / duration, 1);
+    if (t >= 1 || !el.isConnected) return run.stop();
+    write(1 - Math.pow(1 - t, 4));      // 빠르게 올라가다 끝에서 부드럽게 멈춘다
+    run.frame = requestAnimationFrame(step);
+  };
+  run.frame = requestAnimationFrame(step);
+  run.guard = setTimeout(run.stop, delay + duration + 400);   // 화면이 멈춰 있어도 원래 숫자로 끝난다
+}
+function countIn(block) {
+  const delay = Number(block.dataset.countDelay ?? 0);
+  const duration = Number(block.dataset.countMs ?? 700);
+  block.querySelectorAll("[data-count]").forEach((el, k) => countUp(el, { duration, delay: delay + Math.min(k, 8) * 25 }));
+}
+
+// 숫자·그래프 묶음이 화면에 들어오는 순간 is-in을 붙인다 (숫자가 올라오고, style.css의 그래프 애니메이션이 돈다).
+// 시트를 끌어 올리든 버튼으로 펼치든 아래로 스크롤하든, 실제로 보이기 시작할 때 한 번만 움직인다.
+function reveal(block) {
+  if (block.classList.contains("is-in")) return;
+  block.classList.add("is-in");
+  countIn(block);
+}
+// 스크롤로 잠깐 가려진 것은 그대로 두고, 화면을 떠나거나 시트를 접었을 때만 다음에 다시 움직이게 되돌린다
+function keepRevealed(block) {
+  if (block.matches(".route-card")) return true;
+  if (block.closest("#home")) return app.dataset.screen === "home";
+  return app.dataset.screen === "route" && sheetState === "full";
+}
+const revealer = new IntersectionObserver((entries) => {
+  for (const entry of entries) {
+    const block = entry.target;
+    const need = block.matches(".route-card") ? 0.6 : 0.02;     // 길 카드는 가운데로 넘어왔을 때
+    if (entry.isIntersecting && entry.intersectionRatio >= need) reveal(block);
+    else if (!entry.isIntersecting && !keepRevealed(block)) block.classList.remove("is-in");
+  }
+}, { threshold: [0.02, 0.6] });
+
 const inBusan = (p) => !!p && p[0] >= BUSAN.south && p[0] <= BUSAN.north && p[1] >= BUSAN.west && p[1] <= BUSAN.east;
 
 // ---------- 3D 아이콘 (Figma 시안과 같은 그림) ----------
@@ -878,6 +955,7 @@ async function loadStats() {
   const s = await api("/api/stats");
   $("#stat-stairs").textContent = `${s.stairs.toLocaleString("ko-KR")}곳`;
   $("#stat-roads").textContent = `${s.sloped_roads.toLocaleString("ko-KR")}개`;
+  if ($(".numbers").classList.contains("is-in")) countIn($(".numbers"));    // 홈을 보고 있는 중에 숫자가 도착했을 때
 }
 
 // ---------- 자주 가는 곳 ----------
@@ -1102,8 +1180,12 @@ $("#route-retry").addEventListener("click", () => searchRoutes());
 function renderRoutes() {
   const order = routeOrder();
   cardsEl.classList.toggle("is-single", order.length === 1);
+  $$(".route-card").forEach((card) => revealer.unobserve(card));
   cardsEl.innerHTML = order.map(cardHTML).join("");
   cardsEl.scrollLeft = 0;
+  // 맨 앞 카드는 바로, 나머지는 옆으로 넘겨 가운데에 왔을 때 숫자가 올라오고 높낮이가 그려진다
+  $$(".route-card").forEach((card) => revealer.observe(card));
+  reveal(cardsEl.firstElementChild);
   $("#route-dots").innerHTML = order.length > 1 ? order.map((i) => `<i data-index="${i}"></i>`).join("") : "";
   setRoutePhase("result");
   firstDraw = true;                     // 처음에는 길이 천천히 그려지고, 그 뒤 바꿔 고를 때는 빠르게
@@ -1145,10 +1227,10 @@ function sparkline(route) {
 function cardHTML(i, k) {
   const route = state.routes[i];
   const badge = badgeOf(i);
-  const fact = (label, value, bad) => `<span class="fact ${bad === null ? "" : bad ? "is-bad" : "is-good"}"><span>${label}</span><strong>${value}</strong></span>`;
+  const fact = (label, value, bad) => `<span class="fact ${bad === null ? "" : bad ? "is-bad" : "is-good"}"><span>${label}</span><strong data-count>${value}</strong></span>`;
   return `<button type="button" class="route-card" role="option" data-index="${i}" aria-selected="${i === state.selected}" style="--i:${k}">
     <span class="route-card-top"><span class="badge ${badge.cls}">${badge.text}</span><span class="route-name">${shortName(route)}</span></span>
-    <span class="route-time"><strong>${formatTime(route.minutes)}</strong><span>${formatDistance(route.length_m)} · ${arrival(route.minutes)}</span></span>
+    <span class="route-time"><strong data-count>${formatTime(route.minutes)}</strong><span><span data-count>${formatDistance(route.length_m)}</span> · ${arrival(route.minutes)}</span></span>
     <span class="route-facts">
       ${fact("계단", route.stairs ? `${route.stairs}곳` : "없음", route.stairs > 0)}
       ${fact("가파른 오르막", amount(route.steep_up_m), route.steep_up_m === null ? null : route.steep_up_m > 0)}
@@ -1226,7 +1308,7 @@ function renderCompare() {
       ["가파른 내리막", amount(route.steep_down_m), route.steep_down_m ? "is-down" : ""],
       ["지도에 표시된 계단", `${route.stairs}곳`, route.stairs ? "is-up" : ""],
       ["가장 가파른 경사", gradeText(route.max_grade), ""],
-    ].map(([label, value, cls]) => `<div class="stat"><span>${label}</span><strong class="${cls}">${value}</strong></div>`).join("");
+    ].map(([label, value, cls]) => `<div class="stat"><span>${label}</span><strong class="${cls}" data-count>${value}</strong></div>`).join("");
     return;
   }
   const order = routeOrder();
@@ -1245,7 +1327,7 @@ function renderCompare() {
     const known = values.filter((v) => v !== null && Number.isFinite(v));
     const best = known.length > 1 && Math.min(...known) !== Math.max(...known) ? Math.min(...known) : null;
     return `<tr><th scope="row">${label}</th>${order.map((i, k) =>
-      `<td class="${on(i)}${values[k] === best ? " is-best" : ""}">${text(state.routes[i])}</td>`).join("")}</tr>`;
+      `<td class="${on(i)}${values[k] === best ? " is-best" : ""}" data-count>${text(state.routes[i])}</td>`).join("")}</tr>`;
   }).join("");
   $("#compare").innerHTML = `<h2 class="route-heading">한눈에 비교</h2>
     <table class="compare"><thead><tr><td></td>${head}</tr></thead><tbody>${rows}</tbody></table>
@@ -1349,10 +1431,10 @@ function elevationChart(r) {
   return `
     <svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="가장 높은 곳은 출발점보다 ${peak}미터 높아요">
       <line x1="0" y1="${h - bottom}" x2="${w}" y2="${h - bottom}" stroke="var(--line)"/>
-      ${others.map((list) => `<polyline points="${points(list)}" fill="none" stroke="var(--route-short)" stroke-width="2" stroke-dasharray="2 4" stroke-linecap="round"/>`).join("")}
-      <polygon points="${s.x(pts[0][0])},${h - bottom} ${points(pts)} ${s.x(pts.at(-1)[0])},${h - bottom}" fill="var(--brand)" opacity="0.12"/>
+      ${others.map((list) => `<polyline class="chart-other" points="${points(list)}" fill="none" stroke="var(--route-short)" stroke-width="2" stroke-dasharray="2 4" stroke-linecap="round"/>`).join("")}
+      <polygon class="chart-area" points="${s.x(pts[0][0])},${h - bottom} ${points(pts)} ${s.x(pts.at(-1)[0])},${h - bottom}" fill="var(--brand)" opacity="0.12"/>
       <polyline class="chart-line" pathLength="1" points="${points(pts)}" fill="none" stroke="var(--brand)" stroke-width="2.5" stroke-linejoin="round"/>
-      ${steepMarks(pts, s, 4)}
+      <g class="chart-steep">${steepMarks(pts, s, 4)}</g>
       <text class="chart-axis" x="0" y="${h - 4}">출발</text>
       <text class="chart-axis" x="${w}" y="${h - 4}" text-anchor="end">${formatDistance(s.maxD)}</text>
     </svg>${others.length ? `<p class="chart-key"><i></i>다른 길</p>` : ""}`;
@@ -1371,7 +1453,7 @@ function renderRoundTrip() {
   panel.hidden = !returnRoute;
   if (!returnRoute) return;
   const leg = (label, route) =>
-    `<div class="leg"><span>${label}</span><strong>${formatTime(route.minutes)}</strong><span>${formatDistance(route.length_m)}</span><em>${steepText(route)}</em></div>`;
+    `<div class="leg"><span>${label}</span><strong data-count>${formatTime(route.minutes)}</strong><span data-count>${formatDistance(route.length_m)}</span><em>${steepText(route)}</em></div>`;
   panel.innerHTML = `<h2 class="route-heading">갈 때와 돌아올 때</h2>
     <div class="legs">${leg("갈 때", state.routes[state.selected])}${leg("돌아올 때", returnRoute)}</div>
     <button type="button" class="text-btn" id="round-go">돌아오는 길 보기</button>`;
@@ -1595,6 +1677,8 @@ async function startGuide() {
   app.dataset.guide = "on";
   $("#guide-top").hidden = false;
   $("#guide-bar").hidden = false;
+  $("#guide-progress").style.transform = "scaleX(0)";     // 진행 막대가 0에서 지금 위치까지 자라난다
+  void $("#guide-progress").offsetWidth;
   drawRouteLines({ animate: false });     // 다른 길 이름표를 치운다
   updateGuide();
   updateFabs();
@@ -1857,6 +1941,9 @@ const hasSavedProfile = [...$$(".pick-card")].some((button) => button.dataset.pr
 selectProfile(hasSavedProfile ? savedProfile : state.profile);
 setSheet("peek");
 show("map", "tab");
+// 홈의 숫자 카드와 길 자세히 보기의 각 묶음이 화면에 들어오는지 지켜본다
+revealer.observe($(".numbers"));
+for (const block of $("#route-detail").children) revealer.observe(block);
 let resizeFrame = 0;
 new ResizeObserver(() => {
   cancelAnimationFrame(resizeFrame);

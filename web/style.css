@@ -382,6 +382,9 @@ h1, h2, p { margin: 0; }
 .fact.is-bad strong { color: var(--up-text); }
 .fact.is-good strong { color: var(--good); }
 .spark { display: block; width: 100%; height: 34px; stroke: none; }
+/* 길 카드의 높낮이 그림: 카드가 가운데로 오면 왼쪽에서 오른쪽으로 펼쳐진다 */
+.route-card.is-in .spark { animation: reveal-x .8s var(--ease) .12s backwards; }
+@keyframes reveal-x { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 .spark-none { display: grid; place-items: center; border-radius: 10px; background: var(--bg); color: var(--muted); font-size: 12.5px; }
 .route-diff { font-size: 14px; font-weight: 500; line-height: 1.4; }
 .route-dots { display: flex; align-items: center; justify-content: center; gap: 6px; height: 12px; }
@@ -412,12 +415,12 @@ h1, h2, p { margin: 0; }
 .route-error-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* 자세히 */
-.sheet[data-state="full"] .sheet-detail > * { animation: rise-in .34s var(--ease) backwards; }
-.sheet[data-state="full"] .sheet-detail > :nth-child(1) { animation-delay: 60ms; }
-.sheet[data-state="full"] .sheet-detail > :nth-child(2) { animation-delay: 60ms; }
-.sheet[data-state="full"] .sheet-detail > :nth-child(3) { animation-delay: 100ms; }
-.sheet[data-state="full"] .sheet-detail > :nth-child(4) { animation-delay: 140ms; }
-.sheet[data-state="full"] .sheet-detail > :nth-child(n+5) { animation-delay: 180ms; }
+/* 자세히 보기의 각 묶음은 화면에 들어오는 순간 올라온다 (app.js가 is-in을 붙인다) */
+.sheet-detail > .is-in { animation: rise-in .34s var(--ease) backwards; }
+/* 숫자가 올라오는 동안에는 자릿수 폭을 고정해 글자가 흔들리지 않게 한다 */
+.is-counting { font-variant-numeric: tabular-nums; }
+/* 비교표: 숫자가 다 올라온 뒤 가장 좋은 값에 점이 찍힌다 */
+#compare.is-in .is-best::before { animation: pop-in .3s var(--spring) .6s backwards; }
 .route-heading { margin-bottom: 8px; font-size: 16px; font-weight: 700; }
 .compare { width: 100%; border-spacing: 0; table-layout: fixed; font-size: 14.5px; }
 .compare th[scope="row"] { width: 7em; padding: 10px 4px 10px 0; color: var(--muted); font-weight: 500; text-align: left; }
@@ -443,7 +446,11 @@ h1, h2, p { margin: 0; }
 #elevation-chart svg { display: block; width: 100%; height: 110px; overflow: visible; stroke: none; }
 .chart-axis { fill: var(--muted); font: 400 11px var(--font); }
 .chart-line { stroke-dasharray: 1; }
-.sheet[data-state="full"] .chart-line { animation: chart-draw .9s var(--ease) .15s backwards; }
+/* 높낮이 그래프: 선이 출발에서 도착 쪽으로 그려지고, 아래 채움과 가파른 구간이 뒤따라 나타난다 */
+#elevation.is-in .chart-line { animation: chart-draw .8s var(--ease) .1s backwards; }
+#elevation.is-in .chart-area { animation: fade-in .5s ease .4s backwards; }
+#elevation.is-in .chart-steep { animation: fade-in .3s ease .7s backwards; }
+#elevation.is-in .chart-other { animation: fade-in .4s ease backwards; }
 @keyframes chart-draw { from { stroke-dashoffset: 1; } }
 .chart-key { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--muted); font-size: 12px; }
 .chart-key i { width: 16px; border-top: 2px dotted var(--route-short); }
