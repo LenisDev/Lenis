@@ -3,7 +3,6 @@ import { LenisIntro } from "./LenisIntro";
 import { RouteDraw } from "./RouteDraw";
 import { AIScan } from "./AIScan";
 import { ColumnChart } from "./ColumnChart";
-import { GaugeChart } from "./GaugeChart";
 
 export const RemotionRoot: React.FC = () => {
   return (
@@ -16,7 +15,7 @@ export const RemotionRoot: React.FC = () => {
       <Composition
         id="ChartCase"
         component={ColumnChart}
-        durationInFrames={150}
+        durationInFrames={90}
         fps={30}
         width={1728}
         height={530}
@@ -36,7 +35,7 @@ export const RemotionRoot: React.FC = () => {
       <Composition
         id="ChartSolve"
         component={ColumnChart}
-        durationInFrames={150}
+        durationInFrames={90}
         fps={30}
         width={580}
         height={580}
@@ -50,29 +49,31 @@ export const RemotionRoot: React.FC = () => {
       />
       <Composition
         id="ChartResult"
-        component={GaugeChart}
-        durationInFrames={150}
+        component={ColumnChart}
+        durationInFrames={90}
         fps={30}
         width={1728}
         height={520}
         defaultProps={{
           dark: true,
-          gauges: [
-            { label: "부산역 → 초량6동", sub: "캐리어", value: 0.05, display: "약 −5%", color: "#66A1FF" },
-            { label: "초량6동 → 새부산병원", sub: "유아차", value: 0.25, display: "약 −25%", color: "#1B64DA" },
-            { label: "부산역 → 이바구캠프", sub: "유아차 · 계단 없어짐", value: 0.2, display: "약 −20%", color: "#1B64DA" },
+          barWidth: 170,
+          bars: [
+            { label: "부산역 → 초량6동", sub: "캐리어", value: 0.2, display: "약 −5%", color: "#66A1FF" },
+            { label: "초량6동 → 새부산병원", sub: "유아차", value: 1, display: "약 −25%", color: "#1B64DA" },
+            { label: "부산역 → 이바구캠프", sub: "유아차 · 계단 없어짐", value: 0.8, display: "약 −20%", color: "#1B64DA" },
           ],
         }}
       />
       <Composition
         id="ChartModel"
-        component={GaugeChart}
-        durationInFrames={150}
+        component={ColumnChart}
+        durationInFrames={90}
         fps={30}
         width={1144}
         height={520}
         defaultProps={{
-          gauges: [
+          barWidth: 150,
+          bars: [
             { label: "계단", sub: "가장 잘 찾음", value: 0.639, display: "약 0.6", color: "#1B64DA" },
             { label: "턱", sub: "사진 부족", value: 0.343, display: "약 0.3", color: "#66A1FF" },
             { label: "경사로", sub: "사진 부족", value: 0.318, display: "약 0.3", color: "#66A1FF" },
@@ -82,7 +83,7 @@ export const RemotionRoot: React.FC = () => {
       <Composition
         id="ChartFound"
         component={ColumnChart}
-        durationInFrames={150}
+        durationInFrames={90}
         fps={30}
         width={944}
         height={520}
