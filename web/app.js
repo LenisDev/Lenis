@@ -1344,7 +1344,8 @@ function drawRouteLines({ animate = true } = {}) {
   labelLayer.clearLayers();
   if (!state.routes.length) return;
   const order = state.routes.map((_, i) => i).filter((i) => i !== state.selected).concat(state.selected);
-  const round = { lineCap: "round", lineJoin: "round" };
+  // 경사 표시와 경로가 서로 다른 방식으로 굽은 점을 생략하지 않게 한다.
+  const round = { lineCap: "round", lineJoin: "round", smoothFactor: 0 };
   const drawn = [];
   for (const i of order) {
     const r = state.routes[i];

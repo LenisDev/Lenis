@@ -267,7 +267,7 @@ def summarize(G, route, profile, name, pick=shortest_edge):
     known = steep = steep_up = steep_down = uphill = downhill = distance = rise = 0.0
     elevation = [[0, 0.0, False]]   # [출발점부터 거리 m, 출발점 대비 높이 m, 가파른 구간 여부]
     path = [[G.nodes[route[0]]["y"], G.nodes[route[0]]["x"]]]
-    steep_lines = []                # 지도에 표시할 가파른 구간 {"line": [[위도, 경도], [위도, 경도]], "up": 오르막 여부}
+    steep_lines = []                # 지도에 표시할 가파른 구간의 경로 점들과 오르막 여부
     counts = {"stairs": 0, "curb": 0}
     estimated_count = blocked = 0
     for a, b in zip(route[:-1], route[1:]):
@@ -282,9 +282,9 @@ def summarize(G, route, profile, name, pick=shortest_edge):
         coords = edge_coords(G, a, b, d)
         path += [[lat, lon] for lon, lat in coords[1:]]
         segments = d.get("segments") or []
-        for (piece, grade), (p, q) in zip(segments, slope.segment_lines(coords, len(segments)) if segments else []):
+        for (piece, grade), section in zip(segments, slope.segment_lines(coords, len(segments)) if segments else []):
             if abs(grade) > GRADE_SOFT:
-                steep_lines.append({"line": [[p[1], p[0]], [q[1], q[0]]], "up": grade > 0})
+                steep_lines.append({"line": [[lat, lon] for lon, lat in section], "up": grade > 0})
             known += piece
             max_grade = max(max_grade or 0.0, abs(grade))
             steep += piece if abs(grade) > GRADE_SOFT else 0.0

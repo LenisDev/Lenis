@@ -108,12 +108,16 @@ def load_dem(bounds):
         return None
 
 
+def _distances_along(line):
+    scale = math.cos(math.radians(line[:, 1].mean()))
+    steps = np.hypot(np.diff(line[:, 0]) * scale, np.diff(line[:, 1]))
+    return np.concatenate(([0.0], np.cumsum(steps)))
+
+
 def _points_along(coords, fractions):
     """(경도, 위도) 선을 따라 전체 길이의 비율 위치에 있는 점들."""
     line = np.asarray(coords, dtype=float)
-    scale = math.cos(math.radians(line[:, 1].mean()))
-    steps = np.hypot(np.diff(line[:, 0]) * scale, np.diff(line[:, 1]))
-    distance = np.concatenate(([0.0], np.cumsum(steps)))
+    distance = _distances_along(line)
     if distance[-1] == 0:
         return np.full(len(fractions), line[0, 0]), np.full(len(fractions), line[0, 1])
     at = np.asarray(fractions) * distance[-1]
@@ -138,10 +142,17 @@ def _short_edge_grade(dem, coords):
 
 
 def segment_lines(coords, count):
-    """구간을 count개로 나눈 각 조각의 양 끝 (경도, 위도)."""
-    lons, lats = _points_along(coords, np.linspace(0, 1, count + 1))
-    points = list(zip(lons.tolist(), lats.tolist()))
-    return list(zip(points[:-1], points[1:]))
+    """경사를 잰 경계에서 선을 자르고, 경계 사이의 굽은 점을 모두 유지한다."""
+    line = np.asarray(coords, dtype=float)
+    distance = _distances_along(line)
+    cuts = np.linspace(0, 1, count + 1) * distance[-1]
+    lons = np.interp(cuts, distance, line[:, 0]).tolist()
+    lats = np.interp(cuts, distance, line[:, 1]).tolist()
+    endpoints = list(zip(lons, lats))
+    starts = np.searchsorted(distance, cuts[:-1], side="right")
+    ends = np.searchsorted(distance, cuts[1:], side="left")
+    return [[start, *coords[lo:hi], end]
+            for start, lo, hi, end in zip(endpoints[:-1], starts, ends, endpoints[1:])]
 
 
 def edge_segments(dem, coords, length_m, follow_terrain=True):
