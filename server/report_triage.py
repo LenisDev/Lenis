@@ -13,18 +13,19 @@ log = logging.getLogger(__name__)
 
 MODEL = "claude-opus-5-5"
 TYPE_LABEL = {
-    "stairs": "계단", "curb": "턱", "narrow": "좁은 보도", "blocked": "지나갈 수 없음",
-    "construction": "공사", "passed": "잘 지나감", "etc": "기타",
+    "stairs": "계단", "curb": "턱", "narrow": "좁은 보도", "steep": "급경사", "elevator": "엘리베이터 고장",
+    "blocked": "지나갈 수 없음", "construction": "공사", "passed": "잘 지나감", "etc": "기타",
 }
 # 승인하면 경로 계산에 넣는 종류 → routing의 장애물 class
-ROUTE_CLASS = {"stairs": "stairs", "curb": "curb", "blocked": "blocked", "construction": "blocked"}
+# (급경사는 고도 자료로 이미 계산하고, 엘리베이터는 도로망에 없어서 기록만 한다)
+ROUTE_CLASS = {"stairs": "stairs", "curb": "curb", "narrow": "narrow", "blocked": "blocked", "construction": "blocked"}
 TEMPORARY_WORDS = ("공사", "임시", "오늘", "잠깐", "주차", "쓰레기", "물건", "트럭", "펜스", "막아", "통제")
 UNSURE_WORDS = ("같아", "듯", "아마", "모르", "?", "확실")
 KIND_TYPE = {"passed": "passed", "blocked": "blocked", "construction": "construction"}
 
 
 class Triage(BaseModel):
-    type: Literal["stairs", "curb", "narrow", "blocked", "construction", "passed", "etc"]
+    type: Literal["stairs", "curb", "narrow", "steep", "elevator", "blocked", "construction", "passed", "etc"]
     temporary: bool = Field(description="공사·주차 차량처럼 곧 없어질 장애물이면 true")
     needs_check: bool = Field(description="내용이 불확실하거나 고른 종류와 메모가 맞지 않아 사람이 꼭 봐야 하면 true")
     place_mismatch: bool = Field(description="메모가 지도에서 고른 곳이 아닌 다른 장소를 말하는 것 같으면 true")
@@ -45,7 +46,7 @@ def rule_triage(r: dict) -> dict:
                   place_mismatch=False, summary=summary).model_dump()
 
 
-PROMPT = """부산 보행 경로 서비스(유아차·캐리어 이용자용)에 들어온 이용자 제보를 관리자가 검토하기 쉽게 정리해 주세요.
+PROMPT = """부산 보행 경로 서비스(유아차·캐리어·고령자·임산부·휠체어 이용자용)에 들어온 이용자 제보를 관리자가 검토하기 쉽게 정리해 주세요.
 
 규칙
 - 이용자가 고른 선택지와 메모를 함께 보고 종류를 정하세요. 둘이 다르면 메모를 따르되 needs_check를 true로 하세요.

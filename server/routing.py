@@ -268,7 +268,7 @@ def summarize(G, route, profile, name, pick=shortest_edge):
     elevation = [[0, 0.0, False]]   # [출발점부터 거리 m, 출발점 대비 높이 m, 가파른 구간 여부]
     path = [[G.nodes[route[0]]["y"], G.nodes[route[0]]["x"]]]
     steep_lines = []                # 지도에 표시할 가파른 구간의 경로 점들과 오르막 여부
-    counts = {"stairs": 0, "curb": 0}
+    counts = {"stairs": 0, "curb": 0, "narrow": 0}
     estimated_count = blocked = 0
     for a, b in zip(route[:-1], route[1:]):
         d = pick(G[a][b])
@@ -297,7 +297,7 @@ def summarize(G, route, profile, name, pick=shortest_edge):
             elevation.append([round(distance), round(rise, 1), abs(grade) > GRADE_SOFT])
     warnings = []
     if blocked:
-        warnings.append(f"{profile['label']}로 지나가기 어려운 구간이 {blocked}곳 있습니다")
+        warnings.append(f"{profile['who']} 지나가기 어려운 구간이 {blocked}곳 있습니다")
     if estimated_count:
         warnings.append(f"AI가 추정한 장애물 {estimated_count}곳은 현장 확인이 필요합니다")
     if length and not known:
@@ -312,6 +312,7 @@ def summarize(G, route, profile, name, pick=shortest_edge):
         "minutes": round(length / profile["speed_mps"] / 60, 1),
         "stairs": counts["stairs"],
         "curbs": counts["curb"],
+        "narrows": counts["narrow"],
         "max_grade": None if max_grade is None else round(max_grade, 1),
         "steep_m": round(steep) if known else None,
         "steep_up_m": round(steep_up) if known else None,

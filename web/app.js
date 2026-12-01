@@ -5,7 +5,7 @@
 const CENTER = [35.117, 129.0375];   // TODO: 조사 생활권 정해지면 server/routing.py와 같이 바꾸기
 const BUSAN = { west: 128.75, south: 34.87, east: 129.32, north: 35.40 };   // server/area.py의 BUSAN_BOUNDS
 const MY_PLACE = "내 위치";
-const CLASS_LABEL = { stairs: "계단", curb: "턱", blocked: "지나갈 수 없음", ramp: "경사로", elevator: "엘리베이터" };
+const CLASS_LABEL = { stairs: "계단", curb: "턱", narrow: "좁은 보도", blocked: "지나갈 수 없음", ramp: "경사로", elevator: "엘리베이터" };
 const SOURCE_LABEL = { osm: "OpenStreetMap", ai: "AI 추정", survey: "현장 확인", report: "이용자 제보" };
 const GRADE_LIMIT = 30;     // 서버가 이 값에서 잘라낸다 (DEM 오차)
 const OFF_ROUTE_M = 40;     // 길에서 이만큼 떨어지면 벗어난 것으로 본다
@@ -16,6 +16,43 @@ const TRIPS = [
   { from: "부산역", start: [35.1157262, 129.0399028], to: "초량6동 주민센터", end: [35.120039, 129.0345155], icon: "stroller" },
   { from: "부산역", start: [35.1157262, 129.0399028], to: "이바구캠프", end: [35.1191555, 129.028386], icon: "suitcase" },
 ];
+
+// 이동 유형. 길을 고르는 기준(벌점)은 server/profiles.py에 있고, 여기에는 화면에 쓰는 말과 보여 줄 항목만 둔다.
+//   who: "○○ 지나가기 어려워요" 앞에 붙는 말 / basis: 이 유형으로 길을 어떻게 고르는지 한 줄
+//   facts: 길 카드에 보여 줄 항목 세 가지 / reports: 제보 화면의 장애물 종류 순서 (앞의 둘을 강조한다)
+const PROFILE_META = {
+  stroller: {
+    name: "유아차", short: "유아차", who: "유아차로", icon: "stroller", goal: "계단 없이 완만하게",
+    basis: "계단은 지나지 않고, 턱과 가파른 길은 되도록 피해요",
+    facts: ["stairs", "curbs", "steep"], reports: ["curb", "stairs", "narrow", "elevator", "steep", "etc"],
+    memo: "예) 유아차 바퀴가 걸리는 높은 턱이 있어요",
+  },
+  tourist: {
+    name: "여행용 캐리어", short: "캐리어", who: "캐리어를 끌고", icon: "suitcase", goal: "계단·급경사 줄이기",
+    basis: "계단과 가파른 길을 되도록 피해요",
+    facts: ["stairs", "up", "down"], reports: ["stairs", "steep", "curb", "elevator", "narrow", "etc"],
+    memo: "예) 캐리어를 들고 올라야 하는 계단이 있어요",
+  },
+  elderly: {
+    name: "고령자", short: "고령자", who: "어르신이", icon: "elderly", goal: "계단·급경사 줄이기",
+    basis: "계단과 가파른 오르막·내리막을 되도록 피하고, 걷는 속도를 여유 있게 잡아요",
+    facts: ["stairs", "up", "down"], reports: ["stairs", "steep", "elevator", "curb", "narrow", "etc"],
+    memo: "예) 쉴 곳 없이 가파른 오르막이 길게 이어져요",
+  },
+  pregnant: {
+    name: "임산부", short: "임산부", who: "임산부가", icon: "pregnant", goal: "계단·급경사 줄이기",
+    basis: "계단과 가파른 길을 되도록 피하고, 걷는 속도를 여유 있게 잡아요",
+    facts: ["stairs", "up", "down"], reports: ["stairs", "steep", "elevator", "narrow", "curb", "etc"],
+    memo: "예) 난간이 없는 가파른 계단이 있어요",
+  },
+  wheelchair: {
+    name: "장애인", short: "장애인", who: "휠체어로", icon: "wheelchair", goal: "계단·턱 없이",
+    basis: "휠체어 기준으로 계단과 턱은 지나지 않고, 가파른 길은 강하게 피해요",
+    facts: ["stairs", "curbs", "steep"], reports: ["curb", "stairs", "elevator", "narrow", "steep", "etc"],
+    memo: "예) 휠체어가 넘지 못하는 턱이 있어요",
+  },
+};
+const REPORT_LABEL = { stairs: "계단", curb: "턱", narrow: "좁은 보도", steep: "급경사", elevator: "엘리베이터 고장", etc: "기타" };
 
 const state = {
   profile: "stroller",
@@ -129,6 +166,9 @@ const revealer = new IntersectionObserver((entries) => {
   }
 }, { threshold: [0.02, 0.6] });
 
+const profileMeta = (key = state.profile) => PROFILE_META[key] ?? PROFILE_META.stroller;
+// 이 유형이 조심해야 하는 장애물: { stairs: "block" | "avoid", … } (서버가 벌점에서 뽑아 준다)
+const profileCare = () => state.profiles.find((p) => p.key === state.profile)?.care ?? {};
 const inBusan = (p) => !!p && p[0] >= BUSAN.south && p[0] <= BUSAN.north && p[1] >= BUSAN.west && p[1] <= BUSAN.east;
 
 // ---------- 3D 아이콘 (Figma 시안과 같은 그림) ----------
@@ -143,6 +183,12 @@ const ICONS = {
   suitcase: shadow(48, 89, 26) + `<path d="M38 22V14C38 11 40 10 42 10H54C56 10 58 11 58 14V22" stroke="#22324D" stroke-width="5" stroke-linecap="round"/><rect x="24" y="20" width="48" height="60" rx="12" fill="url(#b)"/><path d="M38 30V70M58 30V70" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="4" stroke-linecap="round"/><path d="M30 31C30 27 32 26 34 26" stroke="#FFFFFF" stroke-opacity="0.75" stroke-width="3" stroke-linecap="round"/><rect x="61" y="40" width="10" height="14" rx="3" fill="#FFC342"/><circle cx="34" cy="84" r="4.5" fill="#22324D"/><circle cx="62" cy="84" r="4.5" fill="#22324D"/>`,
   report: shadow(46, 85, 30) + `<path d="M24 40L62 22V70L24 54Z" fill="url(#b)"/><rect x="14" y="38" width="14" height="18" rx="5" fill="url(#w)"/><ellipse cx="62" cy="46" rx="8" ry="24" fill="url(#w)"/><path d="M30 56L34 74" stroke="#22324D" stroke-width="6" stroke-linecap="round"/><path d="M30 42L52 32" stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="3" stroke-linecap="round"/><path d="M76 34C80 38 82 42 82 46C82 50 80 54 76 58" stroke="#FFC342" stroke-width="4" stroke-linecap="round"/><path d="M84 28C90 34 92 40 92 46C92 52 90 58 84 64" stroke="#FFC342" stroke-opacity="0.6" stroke-width="4" stroke-linecap="round"/>`,
 };
+// 고령자(지팡이), 임산부, 장애인(휠체어): 위 그림들과 같은 색·그림자 규칙으로 그렸다
+Object.assign(ICONS, {
+  elderly: shadow(46, 87, 28) + `<g transform="translate(-8 -9) scale(1.17)"><path d="M40 60L35 82M48 60L53 82" stroke="#22324D" stroke-width="6" stroke-linecap="round"/><path d="M31 44C31 36 36 32 43 32C50 32 55 37 55 44L53 60C53 63 51 65 48 65H38C35 65 33 63 33 60Z" fill="url(#b)"/><path d="M37 39C38 37 40 36 42 36" stroke="#FFFFFF" stroke-opacity="0.6" stroke-width="3" stroke-linecap="round"/><circle cx="43" cy="19" r="10" fill="url(#w)"/><path d="M34 16C36 11 40 9 44 9C48 9 52 12 53 16" stroke="#B9CEFF" stroke-width="4" stroke-linecap="round"/><path d="M52 45L66 52" stroke="#7AB6FF" stroke-width="6" stroke-linecap="round"/><path d="M66 82V50C66 45 74 45 74 50" stroke="#FFC342" stroke-width="5" stroke-linecap="round" fill="none"/></g>`,
+  pregnant: shadow(46, 87, 26) + `<g transform="translate(-8 -9) scale(1.17)"><path d="M40 66V83M51 66V83" stroke="#22324D" stroke-width="6" stroke-linecap="round"/><path d="M33 43C33 36 37 32 43 32C48 32 51 35 53 39C61 42 65 49 63 56C61 62 56 66 50 67H37C34 67 33 65 33 62Z" fill="url(#b)"/><path d="M37 40C38 37 40 36 42 36" stroke="#FFFFFF" stroke-opacity="0.6" stroke-width="3" stroke-linecap="round"/><circle cx="43" cy="19" r="10" fill="url(#w)"/><path d="M33 20C33 12 38 8 44 8C50 8 54 12 54 18C50 18 46 16 44 13C42 17 38 20 33 20Z" fill="#22324D"/><path d="M54 50.5C54 48.5 57 48 57.5 50.5C58 48 61 48.5 61 50.5C61 53 57.5 55.5 57.5 55.5C57.5 55.5 54 53 54 50.5Z" fill="#FFC342"/></g>`,
+  wheelchair: shadow(46, 88, 32) + `<path d="M30 20L24 14" stroke="#22324D" stroke-width="5" stroke-linecap="round"/><rect x="27" y="18" width="10" height="34" rx="5" fill="url(#b)"/><rect x="27" y="44" width="38" height="11" rx="5.5" fill="url(#w)"/><path d="M62 50L72 70H82" stroke="#1B64DA" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="42" cy="66" r="19" stroke="#22324D" stroke-width="6" fill="none"/><circle cx="42" cy="66" r="13" stroke="#B9CEFF" stroke-width="2" fill="none"/><circle cx="42" cy="66" r="4.5" fill="url(#b)"/><circle cx="78" cy="80" r="5.5" fill="#22324D"/><circle cx="78" cy="80" r="2" fill="#B9CEFF"/>`,
+});
 const LOGO = `<svg viewBox="0 0 72 72" aria-hidden="true">
   <!-- 편한길로: ㅍ의 아래 획이 완만한 길처럼 이어지고, 노란 점은 도착지 -->
   <rect width="72" height="72" rx="17" fill="#3361C9"/>
@@ -319,24 +365,35 @@ window.addEventListener("popstate", (e) => {
 
 // ---------- 이동 유형 고르기 ----------
 function selectProfile(key) {
+  if (!PROFILE_META[key]) key = "stroller";
   state.profile = key;
   store.set("lenis-profile", key);
-  $$(".pick-card").forEach((button) => {
-    const selected = button.dataset.profile === key;
-    button.setAttribute("aria-checked", selected);
-    if (selected) {
-      const label = button.querySelector("strong").textContent.replace("여행용 ", "");
-      const chip = $("#map-profile");
-      chip.querySelector("strong").textContent = label;
-      chip.setAttribute("aria-label", `이동 유형 바꾸기 (현재 ${label})`);
-    }
-  });
+  const meta = profileMeta();
+  $$(".pick-card").forEach((button) => button.setAttribute("aria-checked", button.dataset.profile === key));
+  for (const chip of [$("#map-profile"), $("#home-profile")]) {
+    chip.querySelector("strong").textContent = meta.short;
+    chip.setAttribute("aria-label", `이동 유형 바꾸기 (현재 ${meta.name})`);
+  }
   markProfileTabs();
+  applyProfile();
+}
+
+// 고른 유형을 홈·길 자세히·제보·지도 장애물에 반영한다
+function applyProfile() {
+  const meta = profileMeta();
+  $("#home-guide").textContent = `${meta.name} 기준 · ${meta.basis}`;
+  $("#home-goal").textContent = meta.goal;
+  $("#home-return-icon").innerHTML = iconSVG(meta.icon);
+  $("#profile-note").textContent = `${meta.name} 기준: ${meta.basis}.`;
+  renderReportChips();
+  styleObstacles();
 }
 
 $(".start-pick").addEventListener("click", (e) => {
   const card = e.target.closest(".pick-card");
-  if (card) selectProfile(card.dataset.profile);
+  if (!card || card.dataset.profile === state.profile) return;
+  buzz();
+  selectProfile(card.dataset.profile);
 });
 
 // 길 비교 화면 위쪽의 이동 유형 탭. 누르면 그 유형으로 바로 다시 찾는다
@@ -345,8 +402,9 @@ function renderProfileTabs() {
     : [...$$(".pick-card")].map((b) => ({ key: b.dataset.profile, label: b.querySelector("strong").textContent }));
   const tabs = $("#profile-tabs");
   tabs.style.setProperty("--n", list.length);
+  // 다섯 가지가 한 줄에 들어가도록 짧은 이름을 쓴다 (여행용 캐리어 → 캐리어)
   tabs.innerHTML = `<i class="seg-thumb" aria-hidden="true"></i>` + list.map((p) =>
-    `<button type="button" role="tab" data-profile="${esc(p.key)}">${esc(p.label)}</button>`).join("");
+    `<button type="button" role="tab" data-profile="${esc(p.key)}" aria-label="${esc(PROFILE_META[p.key]?.name ?? p.label)}">${esc(PROFILE_META[p.key]?.short ?? p.label)}</button>`).join("");
   markProfileTabs();
 }
 function markProfileTabs() {
@@ -359,6 +417,7 @@ function markProfileTabs() {
 $("#profile-tabs").addEventListener("click", (e) => {
   const tab = e.target.closest("[role=tab]");
   if (!tab || tab.dataset.profile === state.profile) return;
+  buzz();
   selectProfile(tab.dataset.profile);
   if (state.start && state.end) searchRoutes();
 });
@@ -367,8 +426,10 @@ async function loadProfiles() {
   state.profiles = await api("/api/profiles");
   const saved = store.get("lenis-profile");
   const known = state.profiles.some((p) => p.key === saved);
+  // 서버가 열어 둔 유형만 고를 수 있게 한다
+  $$(".pick-card").forEach((card) => { card.hidden = !state.profiles.some((p) => p.key === card.dataset.profile); });
   renderProfileTabs();
-  selectProfile(known ? saved : state.profile);
+  selectProfile(known ? saved : state.profiles[0]?.key ?? state.profile);
 }
 
 // ---------- 큰 지도 ----------
@@ -1000,24 +1061,52 @@ $("#return-card").addEventListener("click", () => {
 });
 
 // ---------- 장애물 표시 ----------
+// 확인된 장애물은 고른 이동 유형에 따라 다르게 보인다:
+//   지나갈 수 없는 것(유아차의 계단 등)은 빨갛고 크게, 되도록 피하는 것은 주황, 도움이 되는 시설(경사로·엘리베이터)은 초록
+const obstacleMarks = [];
+function obstacleCare(o) {
+  if (o.source === "ai") return "guess";                    // AI 추정은 틀릴 수 있어 강조하지 않는다
+  if (o.class === "ramp" || o.class === "elevator") return "help";
+  return profileCare()[o.class] ?? "plain";
+}
+function obstacleStyle(o) {
+  const look = {
+    guess: { radius: 3.5, color: css("--accent"), weight: 1.5, dashArray: "3 3", fillOpacity: 0.4 },
+    block: { radius: 5, color: css("--steep-up"), weight: 2.5, dashArray: null, fillOpacity: 1 },
+    avoid: { radius: 4.2, color: css("--steep-down"), weight: 2, dashArray: null, fillOpacity: 1 },
+    help: { radius: 4.2, color: css("--good"), weight: 2, dashArray: null, fillOpacity: 1 },
+    plain: { radius: 3.5, color: css("--muted"), weight: 1.5, dashArray: null, fillOpacity: 0.9 },
+  }[obstacleCare(o)];
+  return { ...look, fillColor: css("--surface") };
+}
+function obstaclePopup(o) {
+  const meta = profileMeta();
+  const note = {
+    guess: `확신도 ${Math.round(o.conf * 100)}%, 현장 확인 필요`,
+    block: `${meta.who} 지나가기 어려워 이곳을 지나지 않게 안내해요`,
+    avoid: `${meta.name}에게 부담이 되는 곳이라 되도록 피해서 안내해요`,
+    help: "이용할 수 있는 시설이에요",
+    plain: "확인된 정보",
+  }[obstacleCare(o)];
+  return `<strong>${esc(CLASS_LABEL[o.class] ?? o.class)}</strong><br>${esc(SOURCE_LABEL[o.source] ?? o.source)}<br>${esc(note)}`;
+}
+function styleObstacles() {
+  for (const { marker, o } of obstacleMarks) {
+    const style = obstacleStyle(o);
+    marker.setStyle(style);
+    marker.setRadius(style.radius);
+  }
+}
 async function loadObstacles() {
   const obstacles = await api("/api/obstacles");
   for (const o of obstacles) {
-    const estimated = o.source === "ai";
-    const detail = estimated ? `확신도 ${Math.round(o.conf * 100)}%, 현장 확인 필요` : "확인된 정보";
-    L.circleMarker([o.lat, o.lon], {
+    const marker = L.circleMarker([o.lat, o.lon], {
       renderer: obstacleRenderer,
       pane: "obstacles",
       bubblingMouseEvents: false,       // 점을 눌렀을 때 장소 카드까지 같이 뜨지 않게
-      radius: 3.5,
-      color: estimated ? css("--accent") : css("--muted"),
-      weight: 1.5,
-      dashArray: estimated ? "3 3" : null,
-      fillColor: css("--surface"),
-      fillOpacity: estimated ? 0.4 : 0.9,
-    })
-      .bindPopup(`<strong>${esc(CLASS_LABEL[o.class] ?? o.class)}</strong><br>${esc(SOURCE_LABEL[o.source] ?? o.source)}<br>${detail}`)
-      .addTo(map);
+      ...obstacleStyle(o),
+    }).bindPopup(() => obstaclePopup(o)).addTo(map);
+    obstacleMarks.push({ marker, o });
   }
 }
 
@@ -1069,7 +1158,7 @@ function badgeOf(i) {
 function shortName(route) {
   if (route === recommended(state.routes)) {
     if (unavoidable(route)) return "피할 수 없는 구간이 있는 길";
-    return route.name === "최단 경로" ? "가장 짧고 편한 길" : "편한길로 추천 길";
+    return route.name === "최단 경로" ? "가장 짧고 편한 길" : `${profileMeta().short} 맞춤 길`;
   }
   if (route.name === "최단 경로") return "거리가 짧은 길";
   if (route.name === "오르막 최소 경로") return "오르막이 적은 길";
@@ -1083,6 +1172,16 @@ function steepText(route) {
   return down > up ? `가파른 내리막 ${formatDistance(down)}` : `가파른 오르막 ${formatDistance(up)}`;
 }
 
+// 길 카드와 비교표에 보여 주는 항목. 이동 유형마다 중요한 세 가지를 고른다 (PROFILE_META의 facts)
+const FACTS = {
+  stairs: { label: "계단", text: (r) => (r.stairs ? `${r.stairs}곳` : "없음"), value: (r) => r.stairs },
+  curbs: { label: "턱", text: (r) => (r.curbs ? `${r.curbs}곳` : "없음"), value: (r) => r.curbs },
+  steep: { label: "가파른 구간", text: (r) => amount(r.steep_m), value: (r) => r.steep_m },
+  up: { label: "가파른 오르막", text: (r) => amount(r.steep_up_m), value: (r) => r.steep_up_m },
+  down: { label: "가파른 내리막", text: (r) => amount(r.steep_down_m), value: (r) => r.steep_down_m },
+};
+const caresCurbs = () => profileMeta().facts.includes("curbs");
+
 // 카드 맨 아래 한 줄: 다른 길과 견줘 무엇이 다른지
 function diffText(i) {
   const route = state.routes[i];
@@ -1094,8 +1193,11 @@ function diffText(i) {
   if (i === 0 && recommendedIndex(state.routes) === 0) return "가장 짧으면서 편한 길이에요";
   if (i === 0) {
     const pick = recommended(state.routes);
+    // 이 유형으로는 지나가기 어려운 길이면 그 점부터 알린다
+    if (unavoidable(shortest) && !unavoidable(pick)) return `가장 짧지만 ${profileMeta().who} 지나가기 어려운 구간이 있어요`;
     const cons = [];
     if (shortest.stairs > pick.stairs) cons.push(`계단이 ${shortest.stairs - pick.stairs}곳 더 있어요`);
+    else if (caresCurbs() && shortest.curbs > pick.curbs) cons.push(`턱이 ${shortest.curbs - pick.curbs}곳 더 있어요`);
     else if (known(shortest, pick, "steep_up_m") && shortest.steep_up_m > pick.steep_up_m) cons.push(`가파른 오르막이 ${formatDistance(shortest.steep_up_m - pick.steep_up_m)} 더 길어요`);
     else if (known(shortest, pick, "steep_down_m") && shortest.steep_down_m > pick.steep_down_m) cons.push(`가파른 내리막이 ${formatDistance(shortest.steep_down_m - pick.steep_down_m)} 더 길어요`);
     return cons.length ? `가장 짧지만 ${cons[0]}` : "가장 짧은 길이에요";
@@ -1103,6 +1205,7 @@ function diffText(i) {
   const more = Math.round(route.minutes - shortest.minutes);
   const lead = more >= 1 ? `최단보다 ${more}분 더 걸리지만 ` : "";
   if (shortest.stairs > route.stairs) return `${lead}계단 ${shortest.stairs - route.stairs}곳을 피해요`;
+  if (caresCurbs() && shortest.curbs > route.curbs) return `${lead}턱 ${shortest.curbs - route.curbs}곳을 피해요`;
   if (known(shortest, route, "steep_up_m") && shortest.steep_up_m > route.steep_up_m) return `${lead}가파른 오르막이 ${formatDistance(shortest.steep_up_m - route.steep_up_m)} 짧아요`;
   if (known(shortest, route, "steep_down_m") && shortest.steep_down_m > route.steep_down_m) return `${lead}가파른 내리막이 ${formatDistance(shortest.steep_down_m - route.steep_down_m)} 짧아요`;
   if (known(shortest, route, "uphill_m") && shortest.uphill_m > route.uphill_m) return `${lead}오르막이 ${formatDistance(shortest.uphill_m - route.uphill_m)} 짧아요`;
@@ -1223,14 +1326,16 @@ function sparkline(route) {
 function cardHTML(i, k) {
   const route = state.routes[i];
   const badge = badgeOf(i);
-  const fact = (label, value, bad) => `<span class="fact ${bad === null ? "" : bad ? "is-bad" : "is-good"}"><span>${label}</span><strong data-count>${value}</strong></span>`;
+  const fact = (key) => {
+    const value = FACTS[key].value(route);
+    const tone = value === null || value === undefined ? "" : value > 0 ? "is-bad" : "is-good";
+    return `<span class="fact ${tone}"><span>${FACTS[key].label}</span><strong data-count>${FACTS[key].text(route)}</strong></span>`;
+  };
   return `<button type="button" class="route-card" role="option" data-index="${i}" aria-selected="${i === state.selected}" style="--i:${k}">
     <span class="route-card-top"><span class="badge ${badge.cls}">${badge.text}</span><span class="route-name">${shortName(route)}</span></span>
     <span class="route-time"><strong data-count>${formatTime(route.minutes)}</strong><span><span data-count>${formatDistance(route.length_m)}</span> · ${arrival(route.minutes)}</span></span>
     <span class="route-facts">
-      ${fact("계단", route.stairs ? `${route.stairs}곳` : "없음", route.stairs > 0)}
-      ${fact("가파른 오르막", amount(route.steep_up_m), route.steep_up_m === null ? null : route.steep_up_m > 0)}
-      ${fact("가파른 내리막", amount(route.steep_down_m), route.steep_down_m === null ? null : route.steep_down_m > 0)}
+      ${profileMeta(routeProfile).facts.map(fact).join("")}
     </span>
     ${sparkline(route)}
     <span class="route-diff">${diffText(i)}</span>
@@ -1313,6 +1418,9 @@ function renderCompare() {
     ["예상 시간", (r) => r.minutes, (r) => formatTime(r.minutes)],
     ["거리", (r) => r.length_m, (r) => formatDistance(r.length_m)],
     ["계단", (r) => r.stairs, (r) => (r.stairs ? `${r.stairs}곳` : "없음")],
+    // 턱·좁은 보도는 그 유형에 중요하거나 실제로 있는 길이 있을 때만 줄을 넣는다
+    ...(caresCurbs() || state.routes.some((r) => r.curbs) ? [["턱", (r) => r.curbs ?? 0, (r) => (r.curbs ? `${r.curbs}곳` : "없음")]] : []),
+    ...(state.routes.some((r) => r.narrows) ? [["좁은 보도", (r) => r.narrows ?? 0, (r) => (r.narrows ? `${r.narrows}곳` : "없음")]] : []),
     ["가파른 오르막", (r) => r.steep_up_m, (r) => amount(r.steep_up_m)],
     ["가파른 내리막", (r) => r.steep_down_m, (r) => amount(r.steep_down_m)],
     ["가장 가파른 경사", (r) => r.max_grade, (r) => gradeText(r.max_grade)],
@@ -1867,6 +1975,15 @@ $("#report-locate").addEventListener("click", async () => {
   reportMap.flyTo(me, 18, { duration: 0.6 });
 });
 
+// 장애물 종류는 고른 이동 유형에 중요한 것부터 놓고, 앞의 둘을 눈에 띄게 한다
+function renderReportChips() {
+  const meta = profileMeta();
+  const picked = new FormData($("#report-form")).get("obstacle");
+  $("#report-obstacles").innerHTML = `<legend class="sr-only">장애물 종류</legend>` + meta.reports.map((key, k) => `
+    <label class="${k < 2 ? "is-key" : ""}" style="--k:${k}"><input type="radio" name="obstacle" value="${key}"${key === picked ? " checked" : ""}><span>${REPORT_LABEL[key]}</span></label>`).join("");
+  $("#report-form textarea").placeholder = meta.memo;
+}
+
 $("#report-kinds").addEventListener("change", () => {
   const kind = new FormData($("#report-form")).get("kind");
   $("#report-obstacles").hidden = kind !== "obstacle";
@@ -1937,7 +2054,8 @@ const savedProfile = store.get("lenis-profile");
 const hasSavedProfile = [...$$(".pick-card")].some((button) => button.dataset.profile === savedProfile);
 selectProfile(hasSavedProfile ? savedProfile : state.profile);
 setSheet("peek");
-show("map", "tab");
+// 처음 온 사람은 이동 유형부터 고른다. 고른 적이 있으면 바로 지도
+show(hasSavedProfile ? "map" : "start", "tab");
 // 홈의 숫자 카드와 길 자세히 보기의 각 묶음이 화면에 들어오는지 지켜본다
 revealer.observe($(".numbers"));
 for (const block of $("#route-detail").children) revealer.observe(block);

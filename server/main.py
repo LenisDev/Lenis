@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field
 import reports
 from area import BUSAN_BOUNDS, in_busan
 import routing
-from profiles import ACTIVE_PROFILES, DEFAULT_PROFILE, PROFILES
+from profiles import ACTIVE_PROFILES, DEFAULT_PROFILE, PROFILES, care
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
@@ -53,7 +53,7 @@ class Report(BaseModel):
 
 @app.get("/api/profiles")
 def get_profiles():
-    return [{"key": k, "label": PROFILES[k]["label"]} for k in ACTIVE_PROFILES]
+    return [{"key": k, "label": PROFILES[k]["label"], "care": care(k)} for k in ACTIVE_PROFILES]
 
 
 @app.post("/api/route")
