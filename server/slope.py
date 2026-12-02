@@ -114,7 +114,7 @@ def _distances_along(line):
     return np.concatenate(([0.0], np.cumsum(steps)))
 
 
-def _points_along(coords, fractions):
+def points_along(coords, fractions):
     """(경도, 위도) 선을 따라 전체 길이의 비율 위치에 있는 점들."""
     line = np.asarray(coords, dtype=float)
     distance = _distances_along(line)
@@ -132,7 +132,7 @@ def _short_edge_grade(dem, coords):
     size = math.hypot(east, north)
     if size == 0:
         return None
-    lons, lats = _points_along(coords, [0.5])
+    lons, lats = points_along(coords, [0.5])
     reach = dem.window_m / 2 / METERS_PER_DEGREE
     dlon, dlat = east / size * reach / scale, north / size * reach
     z = dem.elevations(np.array([lons[0] - dlon, lons[0] + dlon]), np.array([lats[0] - dlat, lats[0] + dlat]))
@@ -167,7 +167,7 @@ def edge_segments(dem, coords, length_m, follow_terrain=True):
         grade = _short_edge_grade(dem, coords)
         return None if grade is None else [(length_m, round(grade, 2))]
     count = max(1, round(length_m / dem.window_m))
-    lons, lats = _points_along(coords, np.linspace(0, 1, count + 1))
+    lons, lats = points_along(coords, np.linspace(0, 1, count + 1))
     z = dem.elevations(lons, lats)
     if not follow_terrain:
         z = np.linspace(z[0], z[-1], count + 1)

@@ -268,6 +268,7 @@ def summarize(G, route, profile, name, pick=shortest_edge):
     elevation = [[0, 0.0, False]]   # [출발점부터 거리 m, 출발점 대비 높이 m, 가파른 구간 여부]
     path = [[G.nodes[route[0]]["y"], G.nodes[route[0]]["x"]]]
     steep_lines = []                # 지도에 표시할 가파른 구간의 경로 점들과 오르막 여부
+    stair_points = []               # 계단이 기록된 경로 구간의 대표점
     counts = {"stairs": 0, "curb": 0, "narrow": 0}
     estimated_count = blocked = 0
     for a, b in zip(route[:-1], route[1:]):
@@ -275,12 +276,16 @@ def summarize(G, route, profile, name, pick=shortest_edge):
         length += d["length"]
         sources |= {ob["source"] for ob in d["obstacles"]}
         confirmed, estimated = obstacle_classes(d)
+        obstacles = confirmed | estimated
         for c in counts:
-            counts[c] += c in confirmed | estimated
+            counts[c] += c in obstacles
         estimated_count += len(estimated & set(counts))
         blocked += edge_cost(d, profile) is None
         coords = edge_coords(G, a, b, d)
         path += [[lat, lon] for lon, lat in coords[1:]]
+        if "stairs" in obstacles:
+            lons, lats = slope.points_along(coords, [0.5])
+            stair_points.append({"at": [float(lats[0]), float(lons[0])], "estimated": "stairs" in estimated})
         segments = d.get("segments") or []
         for (piece, grade), section in zip(segments, slope.segment_lines(coords, len(segments)) if segments else []):
             if abs(grade) > GRADE_SOFT:
@@ -308,6 +313,7 @@ def summarize(G, route, profile, name, pick=shortest_edge):
         "name": name,
         "coords": path,
         "steep_lines": steep_lines,
+        "stair_points": stair_points,
         "length_m": round(length),
         "minutes": round(length / profile["speed_mps"] / 60, 1),
         "stairs": counts["stairs"],

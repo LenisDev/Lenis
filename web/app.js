@@ -9,10 +9,13 @@ const CLASS_LABEL = { stairs: "계단", curb: "턱", narrow: "좁은 보도", bl
 const SOURCE_LABEL = { osm: "OpenStreetMap", ai: "AI 추정", survey: "현장 확인", report: "이용자 제보" };
 const GRADE_LIMIT = 30;     // 서버가 이 값에서 잘라낸다 (DEM 오차)
 const OFF_ROUTE_M = 40;     // 길에서 이만큼 떨어지면 벗어난 것으로 본다
+const STAIRS_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 18.5H9V13h5.5V7.5H20"/></svg>';
 
-// 자주 가는 곳. 좌표는 OpenStreetMap의 장소 위치
+// 예시 경로. 영주2동 예시는 계단을 비교할 수 있는 주민센터 인근 지점을 쓴다.
+const DEFAULT_TRIP = { from: "초량6동 주민센터", start: [35.120039, 129.0345155], to: "새부산병원", end: [35.118028, 129.039297], icon: "hill" };
 const TRIPS = [
-  { from: "초량6동 주민센터", start: [35.120039, 129.0345155], to: "새부산병원", end: [35.118028, 129.039297], icon: "hill" },
+  { from: "부산역", start: [35.1157262, 129.0399028], to: "영주2동 주민센터 근처", end: [35.1111883, 129.0324267], icon: "stroller", hint: "계단 회피 비교" },
+  DEFAULT_TRIP,
   { from: "부산역", start: [35.1157262, 129.0399028], to: "초량6동 주민센터", end: [35.120039, 129.0345155], icon: "stroller" },
   { from: "부산역", start: [35.1157262, 129.0399028], to: "이바구캠프", end: [35.1191555, 129.028386], icon: "suitcase" },
 ];
@@ -487,6 +490,7 @@ addBaseMap(map);
 map.createPane("obstacles").style.zIndex = 350;
 const obstacleRenderer = L.canvas({ pane: "obstacles", padding: 0.3 });
 const routeLayer = L.layerGroup().addTo(map);
+const stairLayer = L.layerGroup();
 const guideLayer = L.layerGroup().addTo(map);
 const labelLayer = L.layerGroup().addTo(map);
 const pinLayer = L.layerGroup().addTo(map);
@@ -852,7 +856,7 @@ function defaultPanelHTML() {
       <button type="button" class="quick-btn" data-kind="map">${UI.map}<span>지도에서 선택</span></button>
     </div>
     ${group("최근 검색", places)}${group("최근 찾은 길", trips)}
-    <section class="result-group"><h2 class="result-heading">자주 가는 곳</h2><ul class="trip-list">${tripHTML}</ul></section>`;
+    <section class="result-group"><h2 class="result-heading">예시 경로</h2><ul class="trip-list">${tripHTML}</ul></section>`;
 }
 
 let searchPanel = "";
@@ -1015,11 +1019,11 @@ async function loadStats() {
   if ($(".numbers").classList.contains("is-in")) countIn($(".numbers"));    // 홈을 보고 있는 중에 숫자가 도착했을 때
 }
 
-// ---------- 자주 가는 곳 ----------
+// ---------- 예시 경로 ----------
 const tripHTML = TRIPS.map((t, i) => `
   <li><button type="button" class="trip-btn" data-index="${i}">
     <span class="trip-tile"><i data-icon="${t.icon}"></i></span>
-    <span class="trip-text"><strong>${esc(t.to)}</strong><span>${esc(t.from)}에서 출발</span></span>
+    <span class="trip-text"><strong>${esc(t.to)}</strong><span>${esc(t.from)} 출발${t.hint ? ` · ${esc(t.hint)}` : ""}</span></span>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
   </button></li>`).join("");
 $("#trip-list").innerHTML = tripHTML;
@@ -1055,7 +1059,7 @@ $("#route-swap").addEventListener("click", () => {
 $("#return-card").addEventListener("click", () => {
   const last = store.json("lenis-trip", null);
   if (!state.start && last?.start) Object.assign(state, last);
-  if (!state.start) { const t = TRIPS[0]; setTrip(t.start, t.from, t.end, t.to); }
+  if (!state.start) setTrip(DEFAULT_TRIP.start, DEFAULT_TRIP.from, DEFAULT_TRIP.end, DEFAULT_TRIP.to);
   swapPlaces();
   searchRoutes();
 });
@@ -1185,6 +1189,11 @@ const caresCurbs = () => profileMeta().facts.includes("curbs");
 // 카드 맨 아래 한 줄: 다른 길과 견줘 무엇이 다른지
 function diffText(i) {
   const route = state.routes[i];
+  if (route.stairs) {
+    const estimated = route.stair_points?.filter((point) => point.estimated).length ?? 0;
+    const note = estimated ? ` (AI 추정 ${estimated}곳 포함)` : "";
+    return `계단 ${route.stairs}곳${note}이 있어 ${profileMeta().who} 지나가기 어려울 수 있어요`;
+  }
   if (state.routes.length < 2) {
     return unavoidable(route) ? "계단이나 급경사를 피해 갈 다른 길이 없어요" : "돌아가지 않아도 되는 길이에요";
   }
@@ -1196,8 +1205,7 @@ function diffText(i) {
     // 이 유형으로는 지나가기 어려운 길이면 그 점부터 알린다
     if (unavoidable(shortest) && !unavoidable(pick)) return `가장 짧지만 ${profileMeta().who} 지나가기 어려운 구간이 있어요`;
     const cons = [];
-    if (shortest.stairs > pick.stairs) cons.push(`계단이 ${shortest.stairs - pick.stairs}곳 더 있어요`);
-    else if (caresCurbs() && shortest.curbs > pick.curbs) cons.push(`턱이 ${shortest.curbs - pick.curbs}곳 더 있어요`);
+    if (caresCurbs() && shortest.curbs > pick.curbs) cons.push(`턱이 ${shortest.curbs - pick.curbs}곳 더 있어요`);
     else if (known(shortest, pick, "steep_up_m") && shortest.steep_up_m > pick.steep_up_m) cons.push(`가파른 오르막이 ${formatDistance(shortest.steep_up_m - pick.steep_up_m)} 더 길어요`);
     else if (known(shortest, pick, "steep_down_m") && shortest.steep_down_m > pick.steep_down_m) cons.push(`가파른 내리막이 ${formatDistance(shortest.steep_down_m - pick.steep_down_m)} 더 길어요`);
     return cons.length ? `가장 짧지만 ${cons[0]}` : "가장 짧은 길이에요";
@@ -1338,7 +1346,7 @@ function cardHTML(i, k) {
       ${profileMeta(routeProfile).facts.map(fact).join("")}
     </span>
     ${sparkline(route)}
-    <span class="route-diff">${diffText(i)}</span>
+    <span class="route-diff${route.stairs ? " has-stairs" : ""}">${route.stairs ? STAIRS_ICON : ""}<span>${diffText(i)}</span></span>
   </button>`;
 }
 
@@ -1463,6 +1471,8 @@ function drawRouteLines({ animate = true } = {}) {
   const chosen = state.routes[state.selected];
   const steep = chosen.steep_lines.map((s) =>
     L.polyline(s.line, { ...round, color: css(s.up ? "--steep-up" : "--steep-down"), weight: 7, interactive: false, className: "steep-line" }).addTo(routeLayer));
+  stairLayer.addTo(routeLayer);
+  drawRouteStairs();
   // 고른 장소와 길 사이(건물 안·광장 등)는 점선으로 잇는다
   const dash = { color: css("--muted"), weight: 3, dashArray: "2 7", lineCap: "round", interactive: false };
   if (chosen.coords.length) {
@@ -1484,6 +1494,54 @@ function drawRouteLines({ animate = true } = {}) {
   drawRouteLabels(animate);
 }
 
+function drawRouteStairs() {
+  if (!routeLayer.hasLayer(stairLayer)) return;
+  stairLayer.clearLayers();
+  const groups = [];
+  // 확대 수준에서 아이콘이 겹치는 계단은 한 아이콘으로 묶는다.
+  for (const point of state.routes[state.selected]?.stair_points ?? []) {
+    const pixel = map.project(point.at, map.getZoom());
+    const group = groups.find((g) => Math.abs(g.pixel.x - pixel.x) < 44 && Math.abs(g.pixel.y - pixel.y) < 28);
+    if (group) group.points.push(point);
+    else groups.push({ pixel, points: [point] });
+  }
+  for (const { points } of groups) {
+    const count = points.length;
+    const estimated = points.filter((point) => point.estimated).length;
+    const grouped = count > 1;
+    const title = grouped ? `가까운 계단 구간 ${count}곳` : estimated ? "계단 추정 구간" : "계단 구간";
+    const width = grouped ? 44 : 28;
+    const icon = L.divIcon({
+      className: `route-stair${estimated === count ? " is-estimated" : ""}`,
+      html: STAIRS_ICON + (grouped ? `<span aria-hidden="true">${count}</span>` : ""),
+      iconSize: [width, 28],
+      iconAnchor: [width / 2, 24],
+      popupAnchor: [0, -26],
+    });
+    L.marker(points[0].at, { icon, title, zIndexOffset: 1500 })
+      .on("add", (e) => e.target.getElement()?.setAttribute("aria-label", title))
+      .bindPopup(() => {
+        const panel = document.createElement("div");
+        const note = estimated ? `AI가 추정한 구간 ${estimated}곳이 포함돼요. 실제 위치가 다를 수 있어요.`
+          : "아이콘은 계단이 기록된 길 구간의 대표 위치예요.";
+        panel.innerHTML = `<strong>${title}</strong><br>${note}`;
+        if (grouped && map.getZoom() < map.getMaxZoom()) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "text-btn";
+          button.textContent = "지도 확대";
+          button.onclick = () => {
+            map.closePopup();
+            map.setView(points[0].at, Math.min(map.getZoom() + 2, map.getMaxZoom()));
+          };
+          panel.append(document.createElement("br"), button);
+        }
+        return panel;
+      })
+      .addTo(stairLayer);
+  }
+}
+
 // 길마다 붙는 이름표 (추천 · 12분). 누르면 그 길이 선택된다
 function drawRouteLabels(animate = true) {
   labelLayer.clearLayers();
@@ -1500,19 +1558,30 @@ function drawRouteLabels(animate = true) {
     // 처음에는 길이 그려진 뒤에 톡 나타나고, 바꿔 고를 때는 고른 이름표만 바로 반응한다
     const motion = !animate || REDUCED ? " is-still" : firstDraw ? "" : " is-quick";
     const cls = `route-label${on ? " is-on" : ""}${crowded ? " is-below" : ""}${motion}`;
-    const html = `<span class="${cls}">${badgeOf(i).text} · ${formatTime(state.routes[i].minutes)}</span>`;
+    const route = state.routes[i];
+    const stairs = route.stairs ? `<span class="route-label-stairs">${STAIRS_ICON}계단 ${route.stairs}곳</span>` : "";
+    const html = `<span class="${cls}">${badgeOf(i).text} · ${formatTime(route.minutes)}${stairs}</span>`;
     L.marker(at, { icon: L.divIcon({ className: "route-label-wrap", html, iconSize: [0, 0] }), zIndexOffset: on ? 1000 : 0, keyboard: false })
       .on("click", () => selectRoute(i)).addTo(labelLayer);
   }
 }
-map.on("zoomend", () => drawRouteLabels(false));     // 확대가 바뀌면 겹침을 다시 본다
+map.on("zoomend", () => {
+  drawRouteStairs();
+  drawRouteLabels(false);
+});
 
 // 길 이름표를 놓을 자리: 그 길에서 다른 길과 가장 멀리 떨어진 곳 (이름표끼리 겹치지 않게)
 const sample = (list, n) => { const step = Math.max(1, Math.floor(list.length / n)); return list.filter((_, k) => k % step === 0); };
 function labelPoint(i) {
   const coords = state.routes[i].coords;
   const middle = coords.slice(Math.floor(coords.length * 0.15), Math.ceil(coords.length * 0.85));
-  const candidates = sample(middle.length ? middle : coords, 30);
+  const sampled = sample(middle.length ? middle : coords, 30);
+  const stairPixels = stairLayer.getLayers().map((marker) => map.latLngToContainerPoint(marker.getLatLng()));
+  const clear = sampled.filter((point) => {
+    const px = map.latLngToContainerPoint(point);
+    return !stairPixels.some((stair) => Math.abs(stair.x - px.x) < 72 && stair.y > px.y - 52 && stair.y < px.y + 20);
+  });
+  const candidates = clear.length ? clear : sampled;
   const others = state.routes.filter((_, k) => k !== i).flatMap((r) => sample(r.coords, 40));
   let best = candidates[Math.floor(candidates.length / 2)];
   let far = -1;
